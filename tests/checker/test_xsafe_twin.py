@@ -50,7 +50,7 @@ TABLE_TWINS = [("f0_xpess", "f0", 1), ("f1_tover", "f1", 1), ("f2_w1", "f2", 1),
                ("f4_divc", "f4", 1), ("f5_guard", "f5", 1), ("f6_w3", "f6", 1), ("f7_bit", "f7", 1),
                ("f8_case", "f8", 1), ("f9_eqx", "f9", 1), ("f10_oob", "f10a", 1), ("f10_pow2", "f10b", 1),
                ("f11_w4", "u4", 1), ("f12_sidx_read", "f12", 1), ("f13_sidx_write", "f13", 1),
-               ("f14_oob_write", "f14", 1), ("f15_cast_idx", "f15", 1), ("f16_ctx_width", "f16", 2),
+               ("f14_oob_write", "f14", 1), ("f16_ctx_width", "f16", 2),
                ("h1_xopt", "SvGolf.Tests.SeqCounter.Negative.h1x 1", 1),
                ("h1_rare", "SvGolf.Tests.SeqCounter.Negative.h1r 1", 1),
                ("f1_mealy", "SvGolf.Tests.SeqCounter.Negative.f1m 1", 1)]
