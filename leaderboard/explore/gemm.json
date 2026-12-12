@@ -2782,7 +2782,7 @@
      "abc_proved": 20,
      "equivalent": 35,
      "modules": 35,
-     "seconds": 260.7,
+     "seconds": 243.1,
      "yosys_sat_proved": 34
     },
     "flow": {
@@ -3229,7 +3229,7 @@
     "weight_beats": 524288
    },
    "sv": "tasks/gemm/reference/tidal_marten_ns_r1_c1.sv",
-   "sv_sha256": "15e1f86334d247f479aca3cd4984217e547a3d2e022ac7478482c65167e9e236",
+   "sv_sha256": "f4c214bf306c627911bb20d50474a32ba5969dd1a13ce162de8c3704f5f7a5da",
    "title": "Registered merged accumulator tail"
   }
  ],
