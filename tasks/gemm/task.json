@@ -447,6 +447,12 @@
       "declare": "../../design/gemm/clockwork-otter-group69/design.json",
       "player": "clockwork-otter",
       "note": "n3 mixed6 Group69 OR-final carry; rating-machine remake matches the declaration."
+    },
+    {
+      "sv": "reference/tidal_marten_ns_r1_c1.sv",
+      "declare": "reference/tidal_marten_ns_r1_c1.json",
+      "player": "tidal-marten",
+      "note": "Registered merged accumulator tail: n3's travelling-sum array and raw-weight schedule with merged registered accumulator/scale-tail state at NS_R1=1 and NS_C=1."
     }
   ]
 }

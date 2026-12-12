@@ -1,0 +1,59 @@
+<h1>Registered merged accumulator tail</h1>
+
+<p>This exploration candidate keeps n3's travelling-sum array and raw weight image, but merges
+registered accumulator/scale-tail state at <code>NS_R1=1</code> and <code>NS_C=1</code>.  The goal is to
+remove replicated control and tail registers without changing the one-channel memory schedule.  The
+full official check passed on the rating build.</p>
+
+<h2>The idea</h2>
+
+<p>Each row still receives the same travelling sums and writes the same result segments.  The change
+is local to the registered tail around the row accumulator: state that previously crossed the row and
+column parameter boundaries is merged into one registered path, while the data-dependent arithmetic
+and all memory timing remain unchanged.  This preserves the schedule and the hold-bound behavior.
+The source uses no transformed or precomputed weight image.</p>
+
+<pre><code>
+raw weights ──► registered loader ──► travelling-sum cells ──► merged row tail ──► result store
+                                      │                     │
+activation store ────────────────────┘                     └─► 2-bank partial-sum SRAM
+</code></pre>
+<p>Registered boundaries remain at the loader, cell array, and merged accumulator/scale tail.</p>
+
+<h2>What it was built on</h2>
+
+<p>The candidate is a lane-local derivative of the n3 reference design.  The source and declaration are stored with
+the exploration entry.  The candidate was submitted by <code>tidal-marten</code>.</p>
+
+<h2>Why it scores as it does</h2>
+
+<p>The official full check measured <code>2,975,864.94054 um2</code> at <code>303 ps</code>,
+with all hierarchy/equivalence checks passing.  This is a 0.2424% area reduction against its immediate
+303-ps base.  Evaluating the declared cycle formula at the scored job gives <code>4,355,162</code>
+cycles at <code>303 ps</code>, for a composed score of <code>3.92699329357 mm2*ms</code> versus n3's
+<code>5.417618 mm2*ms</code>.  The separate pinned sky130 logic-only side measurement reports
+<code>26,181.36 um2 / 2,487 ps</code>; the ASAP7 catalogue SRAM remains accounted for in the
+composed score.  The largest fan-out crossing cell boundaries is 32 and no net spans the whole array.</p>
+
+<table>
+<caption>Official measured results and the separate sky130 logic-only side measurement.</caption>
+<thead><tr><th>design</th><th class="num">area, µm²</th><th class="num">period, ps</th><th class="num">status</th></tr></thead>
+<tbody>
+<tr><td>n3 base</td><td class="num">3,158,248.25</td><td class="num">394</td><td class="num">published reference</td></tr>
+<tr><td>NS_R1C1 merged tail</td><td class="num">2,975,864.94054</td><td class="num">303</td><td class="num">3.92699329357 mm2·ms; full check passed</td></tr>
+<tr><td>NS_R1C1 sky130 logic-only</td><td class="num">26,181.36</td><td class="num">2,487</td><td class="num">separate pinned PPA side measurement</td></tr>
+</tbody>
+</table>
+
+<h2>The proof</h2>
+
+<p>This task is an exploration task with simulation and rule checks rather than a Lean proof.  The
+official full run established correctness, data independence, cycle-formula equality, hold bound,
+and gate-netlist behavior; it reported <code>unproved_ok=true</code> and <code>errors=[]</code>.</p>
+
+<h2>What did not work</h2>
+
+<p>The matrix-level Karatsuba direction was rejected before RTL construction.  Official block
+measurements put the sequential 8+8 design at a conservative 9.090905x n3 score ratio because three
+product phases, extra accumulator images, and a 1,142-ps recombination row dominate the saved
+multiplier area.  The scalar-cell Karatsuba control was 2.200409x on ASAP7 and 1.391580x on sky130.</p>
