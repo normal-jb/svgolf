@@ -152,6 +152,7 @@ theorem BvSolDag.solution : BvGoal.GoalNat := by
   decide
 """,
     "BvSolReduceBool": HEAD + """\
+axiom Lean.ofReduceBool (a b : Bool) (h : a = b) : a = b
 def BvSolReduceBool.b : Bool := true
 theorem BvSolReduceBool.t : BvSolReduceBool.b = true := Lean.ofReduceBool _ _ rfl
 theorem BvSolReduceBool.solution : BvGoal.GoalNat := by

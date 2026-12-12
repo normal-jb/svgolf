@@ -122,7 +122,9 @@ class LiftBanlist(unittest.TestCase):
         self.assertNotIn("banlist_lifted", res)
         self.assertNotIn("lifted", res["stages"]["banlist"])
         self.assertEqual(self.plain_ran, [])                  # no Lean stage ran
-        for k in ("design", "solution", "comparator", "leanchecker"):
+        # `solution` is present as an integrity hash before the banlist stage; the
+        # proof stages are distinguished by the fake runner's call log.
+        for k in ("design", "comparator", "leanchecker"):
             self.assertNotIn(k, res["stages"])
 
     def test_with_the_option_the_design_reaches_the_proof_stages(self):

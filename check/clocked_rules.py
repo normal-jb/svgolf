@@ -397,6 +397,13 @@ class XSafeTwin:
     def signed_names(self, e):
         return sorted(n for n in self.signals(e) if (self.decls.get(n) or {}).get("signed") is True)
 
+    def signed_cast(self, e):
+        if not isinstance(e, dict):
+            return False
+        if e.get("kind") == "Cast" and e.get("signed"):
+            return True
+        return any(self.signed_cast(v) for v in e.values() if isinstance(v, (dict, list)))
+
     def add(self, msg):
         if msg not in self.found:
             self.found.append(msg)
@@ -406,9 +413,10 @@ class XSafeTwin:
         if not self.signals(idx):
             return
         signed = self.signed_names(idx)
-        if signed:
+        if signed or self.signed_cast(idx):
             self.add(f"run-time index in `{show(sel)}`{' (a write)' if write else ''}: the index mentions "
-                     + ", ".join(f"`{n}`" for n in signed) + ", declared signed; rule 3 (`XSafe`, `unsignedIdx`) "
+                     + (", ".join(f"`{n}`" for n in signed) + ", declared signed" if signed else
+                        "a signed cast") + "; rule 3 (`XSafe`, `unsignedIdx`) "
                      "asks for an index that mentions no signal declared signed (IEEE 1800 reads a negative index "
                      "as out of range, ls-sv as an unsigned number: W5)")
             return
