@@ -31,12 +31,10 @@ EXJOB = "_example_38596d52847c__min_s1"
 
 class PrepareTest(unittest.TestCase):
     def test_nothing_waits_on_the_committed_tables(self):
-        """Every pending design has a stored request; a newly published record may wait for its first run."""
+        """Since 2026-11-27 every design the tasks show is routed or shares a run: nothing waits, nothing lacks a
+        request (this changes when a round adds a design, until it is routed)."""
         rows, none = prepare.waiting()
-        self.assertEqual(none, [])
-        for row in rows:
-            self.assertEqual(row["source"], "record")
-            self.assertTrue(row["of"] and all(x.startswith("record:") for x in row["of"]), row)
+        self.assertEqual((rows, none), ([], []))
 
 
 class TreeTest(unittest.TestCase):
