@@ -643,6 +643,8 @@ class LeanPlumbing(unittest.TestCase):
         calls = self.calls
 
         def fake_run(cmd, **kw):
+            if len(cmd) >= 2 and cmd[1] == "--help":
+                return subprocess.CompletedProcess(cmd, 0, "--disable-userns\n--size\n", "")
             calls.append((cmd, kw))
             if produce:
                 produce(cmd)

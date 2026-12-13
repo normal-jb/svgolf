@@ -64,7 +64,7 @@ STREAM_NEGATIVES = [
      "out_valid <= tok[0] & ~(out_valid & (out_data == data[0 +: W]));", "2 values emitted, want 3"),
     ("out_valid depends on the power-up (the cells' tokens are not reset): from a power-up with a token set, out_valid "
      "is 1 before the first start (the netlist's run, and ls-sv's held to the guarantee: L5, 2026-11-08)",
-     "        tok[k] <= 1'b0;\n", "", "before the first start"),
+     re.compile(r"([ \t]*)(tok\[(?:k|N-1)\]|out_valid) <= 1'b0;\n"), r"\1\2 <= \2;\n", "before the first start"),
     ("out_valid 1 before the first start (the tokens reset to 1)", "        tok[k] <= 1'b0;\n",
      "        tok[k] <= 1'b1;\n", "out_valid is 1 at cycle 1, before the first start"),
 ]

@@ -666,7 +666,11 @@ def task_banlist(task):
         if op not in OP_CELLS:
             raise SystemExit(f"task banlist: unknown operator {op!r} (known: {ALL_OPS})")
     ops += [op for op in ALWAYS_BANNED if op not in ops]
-    pts = task.get("backstop_points") or [task["scoring"]["params"]]
+    pts = task.get("backstop_points")
+    if pts is None:
+        scoring = task.get("scoring") or {}
+        point = scoring.get("params")
+        pts = [point] if point is not None else []
     return ops, [{k: int(v) for k, v in p.items()} for p in pts]
 
 

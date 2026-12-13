@@ -370,12 +370,20 @@ def model_runtime_libs(cxx=None, run=subprocess.run):
     if cxx in _model_runtime:
         return _model_runtime[cxx]
     out = []
+    prefix = os.path.dirname(os.path.dirname(os.path.realpath(cxx)))
+    adjacent = [os.path.join(prefix, d, so) for d in ("lib", "lib64") for so in MODEL_RUNTIME_SONAMES]
+    resolved = {}
+    for p in adjacent:
+        if os.path.isfile(p):
+            resolved.setdefault(os.path.basename(p), p)
     for so in MODEL_RUNTIME_SONAMES:
-        try:
-            p = run([cxx, f"-print-file-name={so}"], capture_output=True, text=True, timeout=30,
-                    env=sandbox.scrubbed_env()).stdout.strip()
-        except (OSError, subprocess.SubprocessError):
-            continue
+        p = resolved.get(so)
+        if p is None:
+            try:
+                p = run([cxx, f"-print-file-name={so}"], capture_output=True, text=True, timeout=30,
+                        env=sandbox.scrubbed_env()).stdout.strip()
+            except (OSError, subprocess.SubprocessError):
+                continue
         if not os.path.isabs(p) or not os.path.isfile(p):
             continue
         d = os.path.realpath(os.path.dirname(p))
