@@ -1,6 +1,7 @@
-// expect: unproved
+// expect: postsynth
 // Regression twin of ok_mem_const0.sv: every write still loads 0, while a runtime index selects the written lane.
-// The round's checker accepts this at score (no never-loaded memory finding); keep this source-level form tested.
+// The checker accepts this at score (no never-loaded memory finding), then its pinned ls-sv rejects the runtime
+// AssignmentExpression target at postsynth; keep this source-level form tested with that true full-flow stage.
 module cnt #(parameter int N = 8) (
   input  logic         clk, rst, en,
   output logic [N-1:0] q
