@@ -211,7 +211,7 @@ PDK_A = {"sky130": "a sky130", "asap7": "an ASAP7", COURSE2: "a routed ASAP7"}  
 PDK_AXIS = {"sky130": "sky130", "asap7": "ASAP7", COURSE2: "routed ASAP7"}     # before "area", "time" on a chart
 ASAP7_ANCHOR = "the-asap7-view"            # README.md's "### The ASAP7 view": how it is scored, its quirks (rules.html)
 ASAP7PNR_ANCHOR = "how-the-routed-course-is-scored"   # README.md's "### How the routed course is scored" (rules.html)
-PNR_MOVED = "ASAP7 is now placed and routed; the cells-only numbers are a column of each record page."
+PNR_MOVED = "ASAP7 means placed and routed."
 VIEW_ATTRS = ("pdk", "designs", "board", "full_board", "par", "views", "lines")
 # "What does not count", grouped by where the checker stops (the stages of the refusal register):
 # a stage before `solution` refuses the design before any proof is tried, the proof stages reject
@@ -431,12 +431,8 @@ RECORD_RULES = (
     "**The pinned tools, one command.** `python3.12 score/yosys_wasm.py --self-check` checks the rating build of "
     "Yosys, the same program on every machine, so the numbers you make are the board's; `add` stops when it is not "
     "the pinned one, and the pull request's check prints the versions it ran with.",
-    # decided 2026-11-25, the owner: "I would like all agents to run asap7 as well as sky130"
-    "**Measure both libraries.** `add` measures every record on sky130 and on ASAP7 (the cells only, flow A0'), "
-    "fetching the five pinned ASAP7 liberty files first (`python3.12 score/ppa.py --pdk asap7 --fetch-liberty`, each "
-    "checked by its hash), and binds its ASAP7 columns in `leaderboard/asap7/<task>.json`; `submit` measures them "
-    "where they are missing, and the pull request's check measures them again, so a writeup may give its record's "
-    "ASAP7 numbers. In the golfing loop, weigh a design on both: `score/ppa.py` with and without `--pdk asap7`.",
+    "**Keep routed ASAP7 distinct.** The historical ASAP7 table is internal maintenance data used to bind routed runs; "
+    "public pages and tools show only a placed-and-routed result, or `ASAP7: not placed and routed yet`.",
     # decided 2026-11-25, the owner, of a record with a note of about 2000 characters and no writeup: "That could
     # probably be moved"
     f"**Short notes, the story in the writeup.** The notes say in one line what the design is, in at most "
@@ -3102,8 +3098,8 @@ def courses_html():
             + "). A design not routed yet shows a dash where its number would be, and the reason: one waiting for "
               "its run says \"queued for place and route since\" the date it joined the queue.</li></ul>"
             + "<p>Each course has its own par, record and board, and a score on one is never compared with a score on "
-              "the other. A link to the cells-only ASAP7 view that the routed course replaced (" + code("?pdk=asap7")
-            + ") opens the routed course, and the page says so: " + esc(PNR_MOVED) + "</p></section>")
+              "the other. Historical ASAP7 measurements remain internal data for binding and estimates; they are not "
+              "a public course. " + esc(PNR_MOVED) + "</p></section>")
 
 
 def pnr_words(here):
@@ -4117,10 +4113,7 @@ def step0_html(site, here, id_=None):
             "# the trusted Lean and the checker's evaluator\n"
             "lake build\n"
             "# the pinned sky130 liberty, checked by its hash\n"
-            "python3.12 score/ppa.py --fetch-liberty\n"
-            # decided 2026-11-25 (the owner: "I would like all agents to run asap7 as well as sky130")
-            "# the five pinned ASAP7 files: add measures both libraries\n"
-            f"{ASAP7_FETCH}\n")
+            "python3.12 score/ppa.py --fetch-liberty\n")
     anchor = f' id="{esc(id_)}"' if id_ else ""
     return (f"<p{anchor}><strong>Step 0, once per machine.</strong> svGolf runs on macOS and Linux; Windows is not "
             "supported. Install:</p>" + tools
@@ -4358,8 +4351,7 @@ def submit_commands(t, card=None):
             "#    leaderboard.py add runs the full check itself\":\n"
             "#    expected, step 3 is that command\n"
             f"python3.12 check.py tasks/{name} solution.sv Solution.lean\n")
-    record = ("# record it: the whole check again, full and sandboxed,\n"
-              "#    then the ASAP7 columns too (both libraries)\n"
+    record = ("# record it: the whole check again, full and sandboxed\n"
               f"python3.12 leaderboard/leaderboard.py add --task {name} \\\n"
               "    --player YOUR_HANDLE --assisted-by \"TOOL OR MODEL\" \\\n"
               "    --sv solution.sv --lean Solution.lean \\\n"
@@ -4389,11 +4381,6 @@ def submit_commands(t, card=None):
         step1 = (f"python3.12 check.py tasks/{name} solution.sv --unproved\n" if n is None else
                  f"python3.12 check.py tasks/{name} solution.sv --unproved \\\n    --latency {n}\n")
         note = ""
-    # decided 2026-11-25 (the owner: "I would like all agents to run asap7 as well as sky130"): the same weighing on
-    # ASAP7, the numbers `add` binds in the ASAP7 view
-    golf += ("# ... and the same design on ASAP7 (Step 0's five files)\n"
-             f"python3.12 score/ppa.py --pdk asap7 solution.sv \\\n    --task tasks/{name} "
-             + ("--seq\n" if metrics.is_clocked(t.task) else "--no-mapped\n"))
     return (golf
             + "# 1. no proof needed; never accepts; exits 0 when every\n"
             + ("#    stage passed, ending with area x time and par\n" if n is None else
@@ -4421,9 +4408,8 @@ def ppa_loop_html(t, step="step 1"):
     seq = " (with <code>--seq</code>, the clocked flow, the register-to-register period)" if metrics.is_clocked(t.task) \
         else ""
     return ("<p><code>score/ppa.py</code> is the inner loop of golfing: it runs the source gate and the pinned flow and "
-            f"prints the ranked numbers, <code>area_um2_sky130</code> and <code>delay_ps_sky130</code>{seq}; with "
-            "<code>--pdk asap7</code>, the ASAP7 view's <code>area_um2_asap7</code> and <code>delay_ps_asap7</code>, "
-            "which <code>leaderboard.py add</code> measures too. It does "
+            f"prints the ranked numbers, <code>area_um2_sky130</code> and <code>delay_ps_sky130</code>{seq}. "
+            "The routed ASAP7 course is reported separately when a placed-and-routed result exists. It does "
             "not check the banlist, the 4-state rules, whether ls-sv can read the design, the post-synthesis simulation "
             f"or the task's function, and needs no proof: run {step} before you prove.</p>")
 
@@ -4431,9 +4417,8 @@ def ppa_loop_html(t, step="step 1"):
 # the same facts under the "Proving a new design" card's text on its two commands (which How to submit shows first;
 # that text says what the first one prints, and step 1's comment what the second ends with)
 NEW_DESIGN_PPA = ("<code>score/ppa.py</code> is the inner loop of golfing; its ranked numbers are "
-                  "<code>area_um2_sky130</code> and <code>delay_ps_sky130</code> in what it prints (with "
-                  "<code>--pdk asap7</code>, the ASAP7 view's, which <code>leaderboard.py add</code> measures too: "
-                  "weigh a design on both). It runs only the "
+                  "<code>area_um2_sky130</code> and <code>delay_ps_sky130</code> in what it prints. "
+                  "The routed ASAP7 course is reported separately when a placed-and-routed result exists. It runs only the "
                   "source gate and the pinned flow: it does not check the banlist, the 4-state rules, whether ls-sv can "
                   "read the design, the post-synthesis simulation or the task's function. Step 1 does, still without a "
                   "proof.")
@@ -5547,7 +5532,7 @@ def dashboard_html(s, st, par, designs):
     """The overview: three cards, Area, Performance (time), Score (area × time), each with its big number, its vs-par
     and on-this-page rows, and with a field its beats/matches line; then one note, said once for the three: that the
     field is empty (when it is), and folded under it the secondary numbers of each card (cells, flops, repair, GE,
-    the critical path's cells, unit depth, Fmax-equivalent, the routed course's cells-only columns, wire cost and run;
+    the critical path's cells, unit depth, Fmax-equivalent, and routed run;
     decided 2026-11-16, the owner's item 3: the cards carried eight to ten lines), the time's measurement sentence,
     the field's definition, what "on this page" counts, how the numbers are measured and which are ranked."""
     t, d, p = s.t, s.d, s.ppa or {}
@@ -5562,10 +5547,6 @@ def dashboard_html(s, st, par, designs):
         rp = p["repair"]
         area_facts.append(("repair", esc(f"{counted(rp['buffers'], 'buffer')}, {counted(rp['tie_cells'], 'tie cell')}")))
     area_facts.append(("GE", esc(grouped(compact_ge(round(m["area_ge"] * 1000)))) + tag("extra")))
-    a0 = p.get("a0") if pdk == COURSE2 else None        # the routed course's cells-only column (its ASAP7 view entry)
-    if a0:
-        area_facts.append(("cells only (A0′)", esc(um2_text(combined.area_int(a0["area_um2"], "asap7"), pdk="asap7"))
-                           + " µm²" + tag("extra")))
     mapped = (s.rec or {}).get("ppa", {}).get("mapped") if s.rec and pdk == "sky130" else None
     if isinstance(mapped, dict) and mapped.get("available"):
         area_facts.append(("A1′", esc(um2_text(mapped["area_e4um2_sky130_mapped_v1"])) + " µm²" + tag("research")))
@@ -5590,8 +5571,6 @@ def dashboard_html(s, st, par, designs):
     if (p.get("critical") or {}).get("cells") is not None:
         time_facts.append(("critical path", page.link("#critical-path", counted(p["critical"]["cells"], "cell"))))
     time_facts.append(("unit depth", esc(str(p.get("unit_depth", m.get("depth")))) + tag("extra")))
-    if a0:
-        time_facts.append(("cells only (A0′)", esc(thin(a0["time_ps"])) + " ps" + tag("extra")))
     if isinstance(mapped, dict) and mapped.get("available"):
         time_facts.append(("A1′", esc(thin(mapped["mapped_delay_sky130_v1"])) + " ps" + tag("research")))
     ex = area_e4 * time
@@ -5606,11 +5585,6 @@ def dashboard_html(s, st, par, designs):
         [vs_par_row(s, st, "time", lambda v: f"{thin(v)} ps", par), among_row(st, "time")])
     score_facts = []
     run = p.get("run") if pdk == COURSE2 else None
-    if a0 and a0["exact"]:
-        # (decided 2026-11-17: no "wire cost", the routed score against the cells-only one: it was negative on some
-        # designs and is not the wires' cost alone; the cells-only score is shown as what it is)
-        score_facts.append(("cells only (A0′)", esc(combined.fmt(a0["adp"])) + " " + nocase(esc(combined.UNIT))
-                            + tag("extra")))
     if run:
         slow = (run.get("drv") or {}).get("max_slew") or 0
         score_facts.append(("routed run", esc(f"seed {run['seed']}, valid"
@@ -5652,10 +5626,7 @@ def dashboard_html(s, st, par, designs):
                    else "")) if pdk == "sky130" else (
         "Area: the ASAP7 cells of the placed and routed netlist (the buffers and clock tree the flow adds included; tap "
         "and fill cells not). Time: the clock period minus the worst setup slack, with the wires extracted from the "
-        "layout, at the typical corner, setup only. Cells only (A0′) is the same design's ASAP7 netlist weighed "
-        "before place and route, without wires, by the ASAP7 view: another quantity, shown beside the routed one and "
-        "never ranked. The difference between the two is not the wires' cost alone: on some designs the routed number "
-        "is the lower one, which has not been analysed yet. " + pnr_words(s.here))
+        "layout, at the typical corner, setup only. " + pnr_words(s.here))
     ranked = (("Area, time and score are ranked (the leaderboard orders by the score)" if pdk == "sky130" else
                "Area, time and score are ranked on this course (its leaderboard orders by the score)")
               + "; a number tagged extra, derived or research is shown, never ranked. Fmax-equivalent = 10⁶ / time "
@@ -6192,8 +6163,7 @@ def reproduce_pnr_html(site, s7):
     job = f"{t.name}_{e['netlist_sha256'][:12]}__min_s{run['seed']}"
     seq = " --seq" if e.get("cycles") is not None else ""
     cmd = ("# one routed-course job on an x86-64 Linux host with docker (score/pnr/README.md has every step)\n"
-           f"python3.12 score/ppa.py DESIGN.sv --task tasks/{t.name} --pdk asap7 --no-mapped{seq} "
-           "--repaired-netlist netlist.v\n"
+           f"# use the design's bound routed netlist as netlist.v (leaderboard/asap7pnr/{t.name}.json)\n"
            f"python3.12 score/pnr/job.py --task {t.name} --netlist netlist.v --seed {run['seed']} --out job\n"
            f"python3.12 score/pnr/run_job.py run job {job}\n")
     expect = [("image", code(f"{img.get('repo')}@{img.get('manifest_digest')}")),
@@ -6203,7 +6173,7 @@ def reproduce_pnr_html(site, s7):
               ("6_final.odb", code(arts["6_final.odb"])), ("area_e5um2", code(str(run["area_e5um2"]))),
               ("delay_ps", code(str(run["delay_ps"]))),
               ("equivalence with the design's netlist", code(str((run.get("lec_reference") or {}).get("verdict"))))]
-    return ("<p>The scored run placed and routed this design's ASAP7 netlist (the ASAP7 view's repaired netlist) with "
+    return ("<p>The scored run placed and routed this design's ASAP7 netlist bound in the routed-course table with "
             f"OpenROAD-flow-scripts from the pinned image {code(str(img.get('repo')) + ':' + str(img.get('tag')))}, used "
             f"by digest, flow {code(str(pins.get('flow')))}, at seed {run['seed']}, on an x86-64 Linux host with the image "
             f"unpacked into a rootless chroot ({code('score/pnr/pins.json')} has every pin). The same job, made again "
@@ -6894,7 +6864,7 @@ def record_page(site, t, rec, ge_tables):
                           + page.code_block(verify, "bash", name="shell", term=True)
                           + "<p><code>verify --offline</code> checks only the hashes and the arithmetic; plain "
                             "<code>verify</code> also rescores the design (no Lean; seconds for most designs, a minute or "
-                            "more for the largest), on sky130 and on ASAP7 (cells only).</p>",
+                            "more for the largest) on sky130. Routed ASAP7 results are checked from their routed table.</p>",
                           tag="section", title_html="Reproduce and verify")
     # the checker's card and a combinational record's post-synthesis facts, folded, under the commands (decided
     # 2026-11-13, the owner's UI feedback item 4: out of the way; since 2026-11-16 in the Reproduce and verify tab), side
@@ -7013,6 +6983,8 @@ def entry_dashboard_html(s, xt, e, st, par_e):
         return (f'<section id="dashboard" aria-label="the declared numbers"><div class="pdk"><div class="dash">'
                 f'{score_card}{depth_card}{mcard("under", "Under par", big_html(round(under * 100), "%"),
                                                   "lower score than par", [], [])}</div><div class="dash-note">{proof}</div></div></section>')
+    if not explorepage.custom_score(xt):
+        return '<section id="dashboard" aria-label="the routed course status"><div class="pdk"><div class="dash-note">ASAP7: not placed and routed yet</div></div></section>'
     area, time = sc["area_e5um2"], sc["cycles"] * sc["period_ps"]
     exact = grouped(lb.fmt_um2_e5(area))
     sram = sc.get("sram_area_um2")
@@ -7095,12 +7067,13 @@ def entry_dashboard_html(s, xt, e, st, par_e):
                    "none of theirs is better and one is identical (the rest dominated), ahead when an entry of theirs "
                    "dominates this one, and a trade off otherwise (one of theirs better on one axis, worse on the "
                    "other)." if st["board"]["n"] else "")
-    measured = ("Area: the ASAP7 cells-only view, composed (score/hier.py): every distinct module synthesized once, "
-                "the sum of its instances times its own cells, plus the memory blocks at their table areas. Time: the "
-                "cycles the declared formula gives for the scored job, equal to the measured count, times the "
-                "effective period: the longest of the modules' own register-to-register periods, or the "
-                "declaration's slower clock, with the external memory timed at it. Left out: wires, the clock tree and the "
-                "paths across module boundaries (" + page.link(rel_link(s.here, xt.page + "#scoring"), "Scoring") + ").")
+    measured = ("" if not explorepage.custom_score(xt) else
+                "Area: the composed exploration estimate is retained internally; the sum of its instances times its own "
+                "cells, plus the memory blocks at their table areas. Time: the cycles the declared formula gives for the "
+                "scored job, equal to the measured count, times the effective period: the longest of the modules' own "
+                "register-to-register periods, or the declaration's slower clock, with the external memory timed at it. "
+                "Left out: wires, the clock tree and the paths across module boundaries (" +
+                page.link(rel_link(s.here, xt.page + "#scoring"), "Scoring") + ").")
     ranked = ("Nothing here is ranked: every entry is unproved and its score composed (the board orders by the "
               "score, a number tagged extra is shown, never ordered by).")
     more = page.details(DASH_MORE, facts + "".join(f'<p class="fine">{x}</p>' for x in (
@@ -7336,6 +7309,15 @@ def entry_reproduce_html(site, s, xt, e):
                          + page.code_block(f"score: {sc['votes']} votes; depth: {sc.get('depth', 0)}\n", None,
                                            name="checker output"),
                          tag="section", title_html="Reproduce and verify")
+    if not explorepage.custom_score(xt):
+        run = ("# the entry's check, on the design and declaration the board names\n"
+               + wrap_command(f"python3.12 check.py tasks/{xt.name} {e['sv']} --unproved --declare {e['declare']} "
+                              "--json result.json", width=72))
+        return page.card(
+            f"<h3>Check the entry</h3><p>From <code>svgolf/</code>, set up as the task page says:</p>"
+            + page.code_block(run, "bash", name="shell", term=True)
+            + "<p>ASAP7: not placed and routed yet.</p>",
+            tag="section", title_html="Reproduce and verify")
     readme = f"svgolf/tasks/{xt.name}/README.md"
     text = read_text(readme)
     paras = text.split("\n\n")
@@ -7346,15 +7328,13 @@ def entry_reproduce_html(site, s, xt, e):
            + wrap_command(f"python3.12 check.py tasks/{xt.name} {e['sv']} --unproved --declare {e['declare']} "
                           "--json result.json", width=72))
     # check.py `explore_headline`, from the board's numbers (its arithmetic, in its order)
-    axt = sc["area_e5um2"] * sc["cycles"] * sc["period_ps"] / 1e5 / 1e12        # area_x_time_um2s, check.py's
-    headline = (f"composed (asap7 cells only, unproved): {sc['area_um2'] / 1e6:.4f} mm^2 x {sc['cycles']} cycles x "
-                f"{sc['period_ps']} ps = {axt * 1e3 / 1e6:.3f} mm2*ms per job")
+    headline = "ASAP7: not placed and routed yet"
     setup = page.link(rel_link(s.here, xt.page + "#set-up-once"), "Set up (once)")
     card = page.card(
         f"<h3>Check the entry</h3><p>From <code>svgolf/</code>, set up as the task page's {setup} says:</p>"
         + page.code_block(run, "bash", name="shell", term=True)
         + (site.render_md(passing, source=readme, here=s.here, first_line=first).html if passing else "")
-        + "<p>With this entry's numbers on the board, its scored run's last line on stderr reads:</p>"
+        + "<p>Its routed ASAP7 result is not available yet:</p>"
         + page.code_block(headline + "\n", None, name="stderr")
         + "<h3>Verify the board</h3><p>From <code>svgolf/</code>:</p>"
         + page.code_block(f"python3.12 leaderboard/exploreboard.py verify --task {xt.name}\n", "bash", name="shell",
@@ -7415,7 +7395,7 @@ def entry_page(site, xt, e):
                   page.badge(f"layer {pos['layer']}", "layer"))
     chips = [explorepage.status_badge(xt.task), page.badge(f"entry {e['name']}", "plain"),
              page.badge("bounds checked for every input", "plain") if "votes" in e.get("score", {}) else
-             page.badge("ASAP7 · composed score", "plain")]
+             page.badge("ASAP7: not placed and routed yet", "plain")]
     stale = explorepage.stale(lbx, xt, e)                          # checked under an earlier rule: its record stands
     if stale:
         chips.append(page.badge(lbx.STALE_MARKS[stale], "draft"))
@@ -7484,7 +7464,9 @@ def entry_page(site, xt, e):
     schematics = entry_schematics_html(site, xt, e, s, w)
     if schematics:
         panes["schematics"] = schematics
-    panes["charts"] = entry_charts_html(s, xt, e, st, me, par, pts)
+    panes["charts"] = (entry_charts_html(s, xt, e, st, me, par, pts)
+                        if explorepage.custom_score(xt)
+                        else '<p class="course-placeholder">ASAP7: not placed and routed yet</p>')
     panes["reproduce"] = entry_reproduce_html(site, s, xt, e)
     detail_page(site, here, head, overview, panes, tabs=ENTRY_TABS,
                 course=("task-declared score" if "votes" in e.get("score", {}) else EXPLORE_COURSE),
@@ -8199,28 +8181,23 @@ REPRODUCE_ROUTED = "the-routed-course"               # reproduce.html's routed s
 
 
 def reproduce_routed_html(site, tasks, here):
-    """reproduce.html's section on the routed course (decided 2026-11-17: the page covered sky130 and the cells-only
-    ASAP7 view, not the course the selector offers): the adder's par on the routed course and its cells-only numbers
-    as two quantities, from the data, then score/pnr/README.md's "What a run needs" and "The commands, for one design"
-    (the pinned image by digest, the commands)."""
+    """reproduce.html's section on the routed course: the adder's par on the routed course, then score/pnr/README.md's
+    "What a run needs" and "The commands, for one design" (the pinned image by digest, the commands)."""
     t = next((t for t in tasks if t.name == "add"), None)
     lead = ""
     if t is not None and COURSE2 in t.states:
         with t.view(COURSE2):
             p = par_design(t)
             routed = breakdown(p, t) if p and "adp" in p["m"] else ""
-            a0 = (p or {}).get("a0")
-        if routed and a0:
+        if routed:
             dest = reference_page(t, t.par)
             page_link = (" Its page lists the run's pins and hashes, under " + page.link(
                 rel_link(here, dest) + "#reproduce", "Reproduce and verify") + " (on this course)." if dest else "")
-            lead = (f"<p>Two different numbers for one design: on the routed course the adder's par, "
-                    f"{code(t.par['stem'] + '.sv')}, scores {esc(combined.fmt(p['m']['adp']))} {esc(combined.UNIT)} "
-                    f"({esc(routed)}), placed and routed, wires included; the cells-only ASAP7 numbers above give "
-                    f"{esc(combined.fmt(a0['adp']))} {esc(combined.UNIT)} for its netlist "
-                    f"({esc(area_short(a0['area_um2'], 'asap7'))} µm² × {esc(ns(a0['time_ps'], 'asap7'))} ns), before "
-                    "place and route and without wires. The routed number is the one the course ranks; on some designs "
-                    "it is the lower of the two, which has not been analysed yet." + page_link + "</p>")
+            lead = (f"<p>On the routed course the adder's par, {code(t.par['stem'] + '.sv')}, scores "
+                    f"{esc(combined.fmt(p['m']['adp']))} {esc(combined.UNIT)} ({esc(routed)}), placed and routed "
+                    f"with wires included. This is the number the course ranks." + page_link + "</p>")
+        elif t is not None:
+            lead = "<p>ASAP7: not placed and routed yet.</p>"
     text = site.doc_text(PNR_README)
     slugger = md.Slugger([REPRODUCE_ROUTED])
     parts = []
@@ -8613,15 +8590,13 @@ def llms_txt(site, tasks):
              "python3.12 -m pip install -r requirements.txt   # " + v["pyslang"] + " and the rating build of Yosys",
              "lake build                                      # the trusted Lean and the checker's evaluator",
              "python3.12 score/ppa.py --fetch-liberty         # the pinned sky130 liberty, checked by its hash",
-             f"{ASAP7_FETCH}   # the five pinned ASAP7 files: add measures both libraries",
              "```", "",
              f"`lake build` takes {lake_build_cost(site.config)}.", "",
              "## The commands (task `add`; any task: tasks/<name>)", "",
              "```bash",
              "# the golfing inner loop: the ranked area and delay in about 2 s, no Lean (--path: the critical path)",
              "python3.12 score/ppa.py solution.sv --task tasks/add --no-mapped --path",
-             "# ... and the same design on ASAP7 (add measures both libraries and binds the ASAP7 columns)",
-             "python3.12 score/ppa.py --pdk asap7 solution.sv --task tasks/add --no-mapped",
+             "# ... then request the routed ASAP7 course when a routed result is available",
              *clocked_lines,
              "# 1. no proof needed: every stage but the proof; never accepts; exits 0 when every stage passed",
              "python3.12 check.py tasks/add solution.sv --unproved",
@@ -8630,8 +8605,7 @@ def llms_txt(site, tasks):
              "of the vectors, for local feedback), so stderr also says \"accepted, but the check was INCOMPLETE ... "
              "leaderboard.py add runs the full check itself\": expected, step 3 is that command",
              "python3.12 check.py tasks/add solution.sv Solution.lean",
-             "# 3. record it (the whole check again, full mode, OS sandbox; then its ASAP7 columns, bound in "
-             "leaderboard/asap7/<task>.json; --no-asap7 offline); --data-dir DIR for a private trial",
+             "# 3. record it (the whole check again, full mode, OS sandbox); --data-dir DIR for a private trial",
              "python3.12 leaderboard/leaderboard.py add --task add --player YOUR_HANDLE --assisted-by \"TOOL OR MODEL\" "
              "--sv solution.sv --lean Solution.lean",
              "```", "",

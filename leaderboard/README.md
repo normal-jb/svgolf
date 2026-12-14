@@ -40,8 +40,7 @@ python3.12 leaderboard/leaderboard.py pareto --task T [--format text|json] [--un
 python3.12 leaderboard/leaderboard.py pareto --task T --axes area_mge,depth   # opt-in: n-D frontier over chosen columns (here GE)
 python3.12 leaderboard/leaderboard.py pareto --task T --axes area_um2_sky130_mapped_v1,mapped_delay_sky130_v1   # ... of flow A1' (mapped)
 python3.12 leaderboard/leaderboard.py seed-references [--task T [--ref STEM ...]]   # par's design (leaderboard/par.json)
-python3.12 leaderboard/leaderboard.py board  --task T --pdk asap7     # the ASAP7 view (also pareto, export): below
-python3.12 leaderboard/leaderboard.py asap7 [--task T] [--rescore | --write]   # the ASAP7 view's columns
+python3.12 leaderboard/leaderboard.py asap7 [--task T] [--rescore | --write]   # maintain the internal ASAP7 measurements
 python3.12 leaderboard/leaderboard.py board  --task T --pdk asap7pnr  # the routed course (also pareto, export): below
 python3.12 leaderboard/leaderboard.py asap7pnr [--task T]             # the routed course's results, checked offline
 python3.12 leaderboard/leaderboard.py asap7pnr --request --task T --design FILE [--seed N] [--write]   # a design's seed: below
@@ -322,11 +321,10 @@ README "Scoring"), so the board compares the exact integers and a difference of 
 scored netlists. Without `--axes`, `pareto` prints the frontier of the ranked number's two factors, each row with its
 board rank (`#`) and its area x time.
 
-## The ASAP7 view (decided 2026-11-09)
+## Internal ASAP7 measurements (not a public course)
 
-The site's library selector shows every golf score either on sky130 (the default, and the records' own `ppa` columns)
-or on ASAP7 (decided 2026-11-09: a dropdown on the front page lets the reader see the golf scores on sky130 or on
-ASAP7). `board`, `pareto` and `export` take `--pdk asap7` and build the same boards on the ASAP7 columns:
+The site's public library selector shows sky130 (the default) and ASAP7 placed and routed. The cells-only ASAP7
+measurements described here remain stored maintenance data used to bind routed runs; they are not a public board:
 area x time (`exact` in 1e-5 um^2 x ps, `combined.py`'s `AREA_SCALE`), ties, par and the Pareto layers by the same rules,
 a row carrying `area_e5um2` (um^2 to five decimals) where a sky130 row carries `area_e4um2`, the board `pdk: "asap7"`
 and `ranked_axes` `["area_um2_asap7", "time_ps"]`. A record is ranked there under the same conditions up to the flow
@@ -363,9 +361,9 @@ needs `asap7 --write`: until then the ASAP7 view lists it as not ranked, and the
 | `asap7 --rescore [--task T]` | the offline check, then every entry weighed again: every column must reproduce, bit for bit | as `--write` |
 | `verify` | per record, its entry: bound to it (else FAIL), or a note when there is none (the view lacks the record; the record is no less valid) or the file is of another version or flow; plain `verify` and `--full` also weigh the record again on ASAP7 and require its entry's columns exactly (a note when the ASAP7 files are not on the verifying machine) | +0.8 to 17 s per record, 61 s for the largest fdivp record (median 1.6 s, measured 2026-11-11) |
 
-A record made with `add --no-asap7` (or while the liberty could not be fetched) has no ASAP7 entry until `asap7
---write` or `submit` measures it: until then it ranks on sky130 and is listed as not ranked in the ASAP7 view, with
-that reason.
+A record made with `add --no-asap7` (or while the liberty could not be fetched) has no maintenance entry until
+`asap7 --write` measures it; this does not affect its public sky130 rank, and its public ASAP7 status remains
+“ASAP7: not placed and routed yet” until a routed result exists.
 
 ## The routed course (decided 2026-11-11 and 2026-11-12)
 

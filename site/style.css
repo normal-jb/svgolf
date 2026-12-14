@@ -1698,7 +1698,7 @@ ol.chain .muted { font-family: var(--mono); font-size: 0.78rem; }
   .site-nav a { padding-left: 0.2rem; padding-right: 0.2rem; }
 }
 /* the header's course selector keeps its name for a screen reader, not its line: beside the course's name the label
-   wraps the header at the smallest widths (measured 2026-11-11 with "ASAP7 · cells only": 320 to 351 px) */
+   wraps the header at the smallest widths (measured 2026-11-11: 320 to 351 px) */
 @media (max-width: 22rem) {
   .site-header .pdk-pick label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
     overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }

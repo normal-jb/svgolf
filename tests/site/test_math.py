@@ -47,8 +47,8 @@ needs_node = unittest.skipUnless(NODE, "needs node (the site build typesets form
 # conditions, counted with the text that holds the placeholder.
 FORMULAS = {
     # 2026-12-05, GEMM2 was listed in Exploration and its task documents became rendered pages.
-    "svgolf/tasks/gemm2/README.md": 22,
-    "svgolf/tasks/gemm2/RULES.md": 18,
+    "svgolf/tasks/gemm2/README.md": 21,
+    "svgolf/tasks/gemm2/RULES.md": 17,
     "svgolf/tasks/majmul/README.md": 1,
     "svgolf/tasks/majmul/RULES.md": 1,
     # 2026-12-02, the task text cut to what a new player needs: the README keeps the layer, its terms, the interface at
@@ -57,7 +57,7 @@ FORMULAS = {
     # pages render it too, and its T_BEAT is now in RULES.md only). 2026-12-03: RULES.md's 42 less the 4 of the
     # paragraph on the first player's entries made before the stores, withdrawn from the board (the gemm entries'
     # writeups that held formulas went with them)
-    "svgolf/tasks/gemm/README.md": 20,
+    "svgolf/tasks/gemm/README.md": 18,
     "svgolf/tasks/gemm/RULES.md": 36,
     "svgolf/site/content/tasks/add.md": 6,
     "svgolf/site/content/tasks/fdivp.md": 4,

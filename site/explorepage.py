@@ -53,15 +53,15 @@ import writeup
 esc = html.escape
 code = page.code
 
-COURSE = "ASAP7 · cells only, composed"       # the one course an exploration page's numbers are on (`THE COURSE`)
+COURSE = "ASAP7: not placed and routed yet"    # exploration entries have no routed course result until imported
 
 # Where the task page differs from a ranked task's page (build.py `task_page`), and why (2026-11-30).
 DIFFERENCES = (
     ("no task number in the title", "the numbers are the ranked tasks' order on the front page"),
-    ("the badge \"exploration: unproved entries\" in place of \"open for submissions\", and \"ASAP7 · composed "
-     "score\"", "honesty: nothing here is proved, and the score is composed"),
+    ("the badge \"exploration: unproved entries\" in place of \"open for submissions\", and \"ASAP7: not placed "
+     "and routed yet\"", "honesty: nothing here is proved and no routed result exists yet"),
     ("\"Best entry\" in place of \"Record\" in the numbers box", "honesty: a record is a proved design"),
-    ("one course: no sky130 view, no routed ASAP7 view", "the score is composed on the ASAP7 cells-only view alone"),
+    ("one course: no sky130 view, no routed ASAP7 view", "the exploration entries have no routed result yet"),
     ("the board is the \"Exploration board\", its rows numbered by score, with \"Not a leaderboard\" under it",
      "honesty: no entry has a proof"),
     ("\"This task\" shows the README's sections, no Statement, Interface and trusted statement, no Proving guide",
@@ -71,7 +71,7 @@ DIFFERENCES = (
     ("no \"Compare the designs\" card", "its explorer reads the ranked metrics (build.py `task_metrics`, "
      "`page_data`); the composed numbers have none yet"),
     ("no Baselines card", "the task has no baselines"),
-    ("the header shows the course \"ASAP7 · cells only, composed\" in the selector's place (2026-12-01)",
+    ("the header shows the course \"ASAP7: not placed and routed yet\" in the selector's place (2026-12-01)",
      "the numbers are on neither course the selector offers, sky130 or ASAP7 placed and routed"),
 )
 
@@ -83,11 +83,11 @@ ENTRY_DIFFERENCES = (
     ("the tab is \"Source\", not \"Source and proof\", and folds the declaration (the cycle formula and the "
      "layout) where a record folds its proof; no \"The proof\" card", "an entry has no proof; its declaration is "
      "the other file it was checked with"),
-    ("the badges \"exploration: unproved entries\" and \"ASAP7 · composed score\", and the entry's name where a "
+    ("the badge \"exploration: unproved entries\" and the routed-status placeholder, and the entry's name where a "
      "record's hash sits", "honesty: nothing here is proved and the score is composed; an entry is named, not hashed"),
     ("the cards give the area in mm², the time per job in ms (cycles × period) and the score in mm²·ms",
      "the board's units: the scored job takes milliseconds on millimetres of silicon"),
-    ("one course: the header shows \"ASAP7 · cells only, composed\" in the selector's place, every number once",
+    ("one course: the header shows \"ASAP7: not placed and routed yet\" in the selector's place, every number once",
      "the numbers are on neither course the selector offers; there is no sky130 weighing and no placed and routed "
      "run of these designs"),
     ("the field is the other players' entries, the rank and the layer the exploration board's (every entry but par)",
@@ -390,6 +390,8 @@ def numbers_html(lbx, t, notes=False):
     """The numbers box: a ranked task's three (build.py `big_numbers`), Par, Best entry (a record is proved: the
     honest word) and Under par, in mm²·ms per job; with `notes` (the task page's head) each with its design and its
     factors and each label a link to the Score card's definitions."""
+    if not custom_score(t):
+        return '<p class="course-placeholder">ASAP7: not placed and routed yet</p>'
     b, p = best(lbx, t), lbx.par_entry(t.board)
     if not b or not p:
         return ""
@@ -422,6 +424,8 @@ def board_html(lbx, t, here, rel_link, writeups=(), site=None, build_error=None)
     by composed score, its player (else its name) and its title, the date it entered, the score with its factors and
     the bar; par's row (no number) in its place by score, the first row marked when it beats par; under it, folded as
     a ranked board's "every column", the table of every entry's numbers (`board_table_html`)."""
+    if not custom_score(t):
+        return '<p class="course-placeholder">ASAP7: not placed and routed yet</p>'
     rows = lbx.ordered(t.board)
     if not rows:
         return "<p>No entry yet.</p>"
@@ -539,6 +543,8 @@ def low_batch_plot(site, t, build_error):
 
 def board_table_html(lbx, t, here, rel_link, writeups=(), site=None):
     """Every entry with all its numbers, by score, folded under the board (a ranked board's "every column")."""
+    if not custom_score(t):
+        return ""
     rows = lbx.ordered(t.board)
     par = lbx.par_entry(t.board)
     figures = exploration_figures_data(t, site)
@@ -658,6 +664,8 @@ def score_card_html(lbx, t, here, rel_link, writeups, charts):
     every mark a link, the legend. The words are the exploration's: the card's head says unproved and composed, the
     unit is the board's (mm²·ms per job), and the note under it (`score_note`) says that nothing here is proved,
     linking what the check does not show. "" for a task with no entry."""
+    if not custom_score(t):
+        return ""
     # an entry marked not ranked is left out: it is never the best score so far (its row on the board says why)
     entries = [e for e in t.board["entries"] if e["name"] in t.entered and lbx.is_ranked(e)]
     if not entries:
@@ -743,8 +751,7 @@ def facts_html(t):
               + ", ".join(f"{code(k)} = {v}" for k, v in sorted(sp.items()))
               + (f"; the memory {fmt_int(mem['tlat_ps'])} ps to a burst's first beat and {fmt_int(mem['tbeat_ps'])} ps "
                  f"a beat, so {code('LAT')} = ⌈{fmt_int(mem['tlat_ps'])} / P⌉ at each entry's period P" if mem else "")),
-             ("score", "area × cycles × period on the ASAP7 cells-only view, composed module by module; lower is "
-              "better"),
+             ("score", "ASAP7: not placed and routed yet"),
              ("simulated at", pts + f"; the scored job itself, with {scored_weights}"),
              ("proof", "none yet: every entry is unproved")]
     return page.dl([(esc(k), v) for k, v in pairs])
@@ -815,7 +822,7 @@ def task_page(site, lbx, t, rel_link, read_text, build_error, charts=None, cours
             page.badge(f"unit: {score_unit(t)}", "plain")] if custom_score(t) else [
                 status_badge(t.task), page.badge("clocked, stream", "plain"),
                 page.badge(f"scored at {point_text(t)}", "plain"),
-                page.badge("ASAP7 · composed score", "plain")]
+                page.badge("ASAP7: not placed and routed yet", "plain")]
     head = page.page_head(
         crumbs_html=(f'<a href="{rel_link(here, "index.html")}"><span class="back" aria-hidden="true">‹</span>'
                      f"Tasks</a> / {esc(t.name)}"),

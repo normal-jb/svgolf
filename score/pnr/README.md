@@ -27,8 +27,7 @@ only, but for `encode.py` (Pillow).
   (the amd64 manifest of `openroad/orfs:26Q4-262-g3ff0197f0`; `pins.json` `image`). `run_job.py` refuses any other
   host; `--dry-run` prints the command anywhere. A job takes two CPUs, at most 8 GB of memory, no swap and no network:
   65 to 109 s for up to 2,476 cells, 698 s and 4.1 GB for the 41,035-cell matmul record (score/PPA.md).
-- **The design's ASAP7 netlist**: the ASAP7 view's repaired netlist, from `score/ppa.py` with Yosys and the five pinned
-  ASAP7 liberty files (`python3.12 score/ppa.py --pdk asap7 --fetch-liberty` fetches them into `score/lib/asap7/`).
+- **The design's ASAP7 netlist**: the bound netlist recorded for the routed course in `leaderboard/asap7pnr/<task>.json`.
 - **The request's seed** (`leaderboard/asap7pnr/<task>.json`, `request.seed`): a design not routed yet gets its request
   first, `python3.12 leaderboard/leaderboard.py asap7pnr --request --task T --design DESIGN.sv [--seed N] --write`
   (the seed named, else one drawn from the operating system's random source; stored, never changed). The pending entry
@@ -40,8 +39,7 @@ only, but for `encode.py` (Pillow).
 ## The commands, for one design
 
 ```bash
-# 0. the design's ASAP7 netlist (add --seq on a clocked task); its sha256 must be the ASAP7 view's repaired_sha256
-python3.12 score/ppa.py DESIGN.sv --task tasks/T --pdk asap7 --no-mapped --repaired-netlist netlist.v
+# 0. obtain the design's bound routed netlist as netlist.v (add --seq on a clocked task); its sha256 must match the table
 # 1. the job's files under ./job: designs/, sdc/, cfg/, jobs/ (prints the job's name, NICK__min_sS)
 python3.12 score/pnr/job.py --task T --netlist netlist.v --seed S --out job
 # 2. place and route (x86-64 Linux, docker or podman) and the reference-against-routed check, then draw the layout

@@ -90,7 +90,7 @@ PPA_MAPPED_SCRIPT = os.path.join(SVGOLF, "score", "ppa_mapped.ys")
 # ranks on each design's ASAP7 netlist placed and routed by OpenROAD-flow-scripts (leaderboard/asap7pnr/<task>.json,
 # bound to the ASAP7 view's entries above; see "the routed course" below). `asap7` stays a CLI view and the routed
 # course's input and cells-only column.
-PDKS = ("sky130", "asap7", "asap7pnr")
+PDKS = ("sky130", "asap7pnr")
 DEFAULT_PDK = "sky130"
 A7_UNIT_PDKS = ("asap7", "asap7pnr")                 # rows whose area is in 1e-5 um^2, the ASAP7 unit
 PPA_PINS_ASAP7 = os.path.join(SVGOLF, "score", "ppa_pins_asap7.json")
@@ -4329,16 +4329,15 @@ def _verify_asap7(res, rec, task, view, sv_path):
         return
     table = view.get("table")
     if table is None:
-        res.notes.append(f"ASAP7 view: no columns for task {task['name']} yet")
+        res.notes.append("ASAP7: not placed and routed yet")
         return
     e = asap7_entry(table, rec["files"]["sv"]["sha256"])
     if e is None:
-        res.notes.append("ASAP7 view: no columns for this design yet (`asap7 --write`)")
+        res.notes.append("ASAP7: not placed and routed yet")
         return
     other_flow = flow_mismatch(table.get("flow") or {}, flow_of(rec))
     if other_flow:
-        res.notes.append("ASAP7 columns measured under another flow than this record's (" + ", ".join(other_flow)
-                         + " differ): not compared")
+        res.notes.append("ASAP7: not placed and routed yet (maintenance data is stale and not used)")
         return
     bad = asap7_binding_problems(e, rec)
     res.fails += [f"asap7: the entry for this design is not of its netlist: {b}" for b in bad]
@@ -4349,17 +4348,17 @@ def _verify_asap7(res, rec, task, view, sv_path):
         res.notes.append(stale + ": not re-weighed")
         return
     if view.get("rescore") is None:
-        res.notes.append("ASAP7 columns bound to the record")
+        res.notes.append("ASAP7: not placed and routed yet")
         return
     try:
         got = view["rescore"](sv_path)
     except Exception as ex:     # infrastructure (no ASAP7 liberty here) or a flow failure
-        res.notes.append(f"ASAP7 columns not re-weighed ({ex})")
+        res.notes.append(f"ASAP7: not placed and routed yet ({ex})")
         return
     diffs = [f"asap7: {k} recorded {e.get(k)!r}, now {got.get(k)!r}" for k in ASAP7_COMPARED if e.get(k) != got.get(k)]
     res.fails += diffs
     if not diffs:
-        res.notes.append("ASAP7 columns reproduced")
+        res.notes.append("ASAP7: not placed and routed yet")
 
 
 # the columns a fresh weighing must reproduce exactly (the provenance hashes, and the input drive, decide whether it may be
@@ -4867,11 +4866,9 @@ def cmd_add(args):
         except (OSError, ValueError, KeyError) as e:
             entry, written, why = None, False, str(e)
         if entry is not None:
-            ident = asap7_identity() or {}
-            print(f"  the ASAP7 view (A0' on ASAP7, {ident.get('ppa_version')}: the cells only, not placed and "
-                  f"routed): {asap7_entry_text(entry)}"
+            print("  ASAP7: not placed and routed yet (cells-only maintenance data retained internally)"
                   + (f"; bound in {os.path.relpath(asap7_path(args.task, args.asap7_dir))}" if written else
-                     "; a --data-dir trial: not written into the board's ASAP7 table" if not write else ""))
+                     "; a --data-dir trial: not written into the maintenance table" if not write else ""))
         if why:
             print(f"  NOTE: the ASAP7 columns were NOT {'measured' if entry is None else 'bound'}: {why}. {later}")
     # the rules for a record (decided 2026-11-25) that `add` asks for rather than refuses: what the design and the
@@ -5697,7 +5694,8 @@ def cmd_asap7(args):
         rescore = (lambda e, d, w=weigh: w(d["src"], d["want"].get("cycles"))) if args.rescore else None
         fails, notes = asap7_check(task, table, designs, identity=identity, flow=flow, rescore=rescore)
         tag = "FAIL" if fails else ("stale" if notes and any("not comparable" in n for n in notes) else "ok")
-        what = "re-weighed, every column reproduced" if args.rescore and not fails else "bound to every design"
+        what = ("re-weighed, every maintenance column reproduced" if args.rescore and not fails else
+                "bound to every design; cells-only values are maintenance data, not a public result")
         print(f"[{tag}] {name}: {len(table['designs'])} designs: " + ("; ".join(fails + notes) or what))
         status = status or (1 if fails else 0)
     return status
@@ -6077,9 +6075,9 @@ def find_record(data_dir, task_name, prefix):
     return path, rec
 
 
-def submit_text(rec, line, verified, writeup=False, a7_line=None):
+def submit_text(rec, line, verified, writeup=False, routed_line=None):
     """The title and the text (Markdown) of `rec`'s pull request: the task, the handle, `assisted_by` and the files
-    (Record), `line` (`board_line`) and `a7_line` (the same on the ASAP7 view, when given), and `verified`
+    (Record), `line` (`board_line`) and `routed_line` (the routed ASAP7 result, when available), and `verified`
     (`verify_line` of the offline check `submit` ran) with what the pull request's own check does (Checks). The
     headings are PR_HEADINGS. Pure."""
     row = row_of(rec)
@@ -6092,7 +6090,7 @@ def submit_text(rec, line, verified, writeup=False, a7_line=None):
             f"- assisted by: {assisted}", f"- files: `{files}.json`, `.sv` and `.lean`, as `leaderboard.py add` wrote "
             "them" + (f", and its writeup `leaderboard/writeups/{rec['record_hash']}.html`" if writeup else
                       "; no writeup (a record goes in with its writeup: leaderboard/writeups/TEMPLATE.html)"), "",
-            f"## {PR_HEADINGS[1]}", "", line, "", *([f"ASAP7 view: {a7_line}", ""] if a7_line else []),
+            f"## {PR_HEADINGS[1]}", "", line, "", *([routed_line, ""] if routed_line else []),
             f"## {PR_HEADINGS[2]}", "", "`leaderboard.py verify --offline` of this record before it was sent:", "",
             "```text", verified, "```", "", PR_CHECK_NOTE, ""]
     return title, "\n".join(body)
@@ -6256,12 +6254,11 @@ def cmd_submit(args):
                 a7_entry, written, why = bind_asap7(task, rec, data_dir=args.data_dir, tasks_dir=args.tasks_dir,
                                                     asap7_dir=args.asap7_dir, ppa_py=args.ppa_py)
                 if why:
-                    problems.append(f"its ASAP7 columns are not measured ({why}): every record is measured on both "
-                                    f"libraries; `{ASAP7_FETCH_CMD}`, then `leaderboard.py asap7 --write --task "
-                                    f"{task['name']}`, or `submit` again")
+                    problems.append(f"its internal ASAP7 maintenance data could not be refreshed ({why}); run "
+                                    f"`leaderboard.py asap7 --write --task {task['name']}`, or submit again")
                 else:
-                    print(f"the ASAP7 view: measured {asap7_entry_text(a7_entry)}; bound in "
-                          f"{os.path.relpath(asap7_path(task['name'], args.asap7_dir))}")
+                    print("ASAP7: not placed and routed yet (maintenance data refreshed and bound internally); "
+                          f"stored in {os.path.relpath(asap7_path(task['name'], args.asap7_dir))}")
         if not r.fails:
             # the rules for a record (decided 2026-11-25): its writeup, no score number typed where the tool cannot
             # verify it, the credit, the licence notice, a header of its own, short notes (`record_rule_problems`)
@@ -6290,11 +6287,20 @@ def cmd_submit(args):
         print(f"error: the board cannot be built: {e}", file=sys.stderr)
         return 2
     line = board_line(board, par, rec["record_hash"])
+    routed_line = "ASAP7: not placed and routed yet"
     try:
-        a7_line = board_line(*board_now(task, args.data_dir, args.tasks_dir, pdk="asap7", asap7_dir=args.asap7_dir),
-                             rec["record_hash"])
-    except (OSError, ValueError):
-        a7_line = None
+        task_obj = load_task(args.tasks_dir, rec["task"])
+        a7_table = load_asap7(rec["task"], args.asap7_dir)
+        pnr_table, _pnr_why = read_asap7pnr(rec["task"], ASAP7PNR_DIR)
+        status, _why, routed = asap7pnr_status(
+            pnr_table, a7_table, rec["files"]["sv"]["sha256"], task=task_obj, pins=asap7pnr_identity())
+        if status == "bound" and routed is not None:
+            vo = routed["scores"]["v_owner"]
+            run = next(r for r in routed["runs"] if r.get("role") == "scoring")
+            routed_line = (f"ASAP7 routed: {vo['area_e5um2'] / 1e5:.4f} um^2 x {run['delay_ps']} ps"
+                           + (f" x {routed['cycles']} cycles" if routed.get("cycles") is not None else ""))
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
     # the record's writeup goes with it (decided 2026-11-13; required since 2026-11-25, above), checked as `verify`
     # checks it
     wpath = os.path.join(WRITEUPS_DIR, f"{rec['record_hash']}.html")
@@ -6309,10 +6315,9 @@ def cmd_submit(args):
             for p in wproblems:
                 print(f"  - {p}", file=sys.stderr)
             return 1
-    title, body = submit_text(rec, line, verified, writeup=os.path.isfile(wpath), a7_line=a7_line)
+    title, body = submit_text(rec, line, verified, writeup=os.path.isfile(wpath), routed_line=routed_line)
     print(f"board line: {line}")
-    if a7_line:
-        print(f"ASAP7 view: {a7_line}")
+    print(routed_line)
     files = [os.path.relpath(p, SVGOLF) for p in record_paths(args.data_dir, rec["task"], rec["record_hash"])]
     if os.path.isfile(wpath):
         files.append(os.path.relpath(wpath, SVGOLF))
@@ -6392,9 +6397,8 @@ def make_parser():
                    "official one). `light` records a LIGHT record, marked so on the board; "
                    "with --from-check it names the mode the stored result may have run in")
     a.add_argument("--no-asap7", action="store_true",
-                   help="offline: do not fetch the pinned ASAP7 liberty and measure the record's ASAP7 columns (by "
-                   "default `add` measures both libraries and binds the ASAP7 columns in "
-                   "leaderboard/asap7/<task>.json; `asap7 --write` or `submit` measures them later)")
+                   help="offline: do not refresh the internal ASAP7 maintenance table (by default `add` refreshes "
+                   "leaderboard/asap7/<task>.json; `asap7 --write` or `submit` refreshes it later)")
     a.set_defaults(fn=cmd_add)
 
     s = sub.add_parser("seed-references", parents=[common],
@@ -6432,9 +6436,8 @@ def make_parser():
         b.add_argument("--all-flows", action="store_true",
                        help="rank records checked under another flow too")
         b.add_argument("--pdk", choices=PDKS, default=DEFAULT_PDK,
-                       help="the library the board ranks on: sky130 (the default, the records' own columns), asap7 "
-                       "(the ASAP7 view: leaderboard/asap7/<task>.json) or asap7pnr (the routed course: "
-                       "leaderboard/asap7pnr/<task>.json)")
+                       help="the library the board ranks on: sky130 (the default, the records' own columns) or "
+                       "asap7pnr (ASAP7 placed and routed: leaderboard/asap7pnr/<task>.json)")
         if name == "pareto":
             b.add_argument("--axes", metavar="A,B,...",
                            help="opt-in: the n-dimensional Pareto frontier over these axes, for the "
@@ -6447,7 +6450,7 @@ def make_parser():
     e.add_argument("--out", required=True)
     e.add_argument("--all-flows", action="store_true")
     e.add_argument("--pdk", choices=PDKS, default=DEFAULT_PDK,
-                   help="sky130 (default), asap7 (the ASAP7 view) or asap7pnr (the routed course)")
+                   help="sky130 (default) or asap7pnr (ASAP7 placed and routed)")
     e.set_defaults(fn=cmd_export)
 
     x = sub.add_parser("asap7", parents=[common],

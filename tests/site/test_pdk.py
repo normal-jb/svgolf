@@ -160,7 +160,7 @@ class PdkTest(unittest.TestCase):
                     continue
                 if path.startswith("explore/"):
                     task_name = path.split("/", 2)[1]
-                    expected = "task-declared score" if task_name == "majmul" else "ASAP7 · cells only, composed"
+                    expected = "task-declared score" if task_name == "majmul" else "ASAP7: not placed and routed yet"
                     self.assertIn(f'<select id="pdk-fixed" disabled><option selected>{expected}'
                                   "</option></select>", head)
                     self.assertNotIn("data-pdk-select", head)
@@ -193,16 +193,15 @@ class PdkTest(unittest.TestCase):
         self.assertIn('href="rules.html#courses">How it is scored</a>', h)
 
     def test_the_rules_say_how_asap7_is_scored_and_that_sky130_is_the_default(self):
-        """The cells-only ASAP7 view's section stays (it is the routed course's input and a column of its record
-        pages)."""
+        """Cells-only ASAP7 measurements are maintenance data, never a public course or displayed result."""
         rules = self.raw("rules.html")
-        self.assertIn(f'id="{build.ASAP7_ANCHOR}"', rules)
-        part = text_of(rules[rules.index(f'id="{build.ASAP7_ANCHOR}"'):rules.index(f'id="{build.ASAP7PNR_ANCHOR}"')])
-        for phrase in ("sky130 is the default", "predictive 7 nm", "never been fabricated", "score/ppa.py --pdk asap7",
-                       "read at the grid's floor", "no MUX", "only an inverted output", "leaderboard/asap7/<task>.json",
-                       "cells only (A0′)"):
+        self.assertNotIn(f'id="{build.ASAP7_ANCHOR}"', rules)
+        part = text_of(rules)
+        for phrase in ("sky130 is the default", "predictive 7 nm", "never fabricated", "ASAP7 · placed and routed"):
             self.assertIn(phrase, part)
-        self.assertIn("The ASAP7 view's numbers", text_of(self.raw("reproduce.html")))
+        self.assertIn("Historical ASAP7 measurements remain internal", part)
+        self.assertIn("ASAP7 means placed and routed", text_of(rules))
+        self.assertNotIn("The ASAP7 view's numbers", text_of(self.raw("reproduce.html")))
 
     def test_the_rules_say_how_the_routed_course_is_scored(self):
         """The rules page's section "How the routed course is scored" (2026-11-12): the flow and its pins, the score,
@@ -499,9 +498,8 @@ class PdkTest(unittest.TestCase):
         return os.path.join(lb.DEFAULT_DATA, t, d["id"] + ".sv")
 
     def test_every_detail_page_shows_its_routed_result_or_why_not(self):
-        """A record page on the routed course: with a bound entry, its routed area, time and score, the cells-only
-        column and the run, and its reproduce block the run's files; without one, "not routed yet" and no routed number
-        (never the cells-only or a stale number in its place)."""
+        """A record page on the routed course: with a bound entry, its routed area, time and score and its reproduce
+        block's run files; without one, "not routed yet" and no routed number."""
         seen = {"bound": 0, "not": 0}
         for rec in self.records:
             t = rec["task"]
@@ -509,7 +507,6 @@ class PdkTest(unittest.TestCase):
                 continue
             path = f"tasks/{t}/records/{rec['record_hash']}.html"
             e = self.bound(t, rec["files"]["sv"]["sha256"])
-            a0 = lb.asap7_entry(lb.load_asap7(t), rec["files"]["sv"]["sha256"])
             dash = text_of(section(self.view(path, R), "dashboard"))
             rep = text_of(section(self.view(path, R), "reproduce"))
             with self.subTest(page=path):
@@ -524,11 +521,8 @@ class PdkTest(unittest.TestCase):
                 self.assertIn(flat(f"{build.grouped(lb.fmt_um2_e5(vo['area_e5um2']))} µm² exactly"), dash)
                 self.assertIn(flat(f"{build.thin(vo['time_ps'])} ps"), dash)
                 self.assertIn(flat(combined.fmt(combined.um2ns(vo["exact"], R))), dash)
-                self.assertIn("cells only (A0′)", dash)
+                self.assertNotIn("cells only (A0′)", dash)
                 self.assertIn(f"seed {vo['seed']}, valid", dash)
-                # the cells-only score, a row of its own (decided 2026-11-17: no "wire cost", the routed score
-                # against it, which was negative on some designs and never analysed)
-                self.assertIn(flat(combined.fmt(combined.um2ns(a0["area_e5um2"] * a0["time_ps"], "asap7"))), dash)
                 self.assertNotIn("wire cost", dash)
                 run = next(r for r in e["runs"] if r["role"] == "scoring")
                 for h in (run["artifacts"]["6_final.v"], run["artifacts"]["6_final.odb"], run["config_mk_sha256"],

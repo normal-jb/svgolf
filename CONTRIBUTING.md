@@ -30,8 +30,8 @@ repository svGolf requires as the Lake package `lean-models` (in a clone of svGo
   and the version line, and exits 0 only when all are the pinned ones; `add` stops with the same reason when they
   are not, and the pull request's check prints the versions it ran with.
 * **The liberty of both libraries**, fetched at pinned hashes and never vendored: `python3.12 score/ppa.py
-  --fetch-liberty` (sky130, the ranked score) and `python3.12 score/ppa.py --pdk asap7 --fetch-liberty` (the five
-  ASAP7 files of the ASAP7 view). `add` measures every record on both and fetches the ASAP7 files itself when they are
+  --fetch-liberty` (sky130, the ranked score) and the pinned ASAP7 files for routed-course maintenance. `add` may
+  measure the internal ASAP7 data and fetches those files itself when they are
   missing (decided 2026-11-25).
 * **Lean** through elan, toolchain `leanprover/lean4:v4.35.0` (`lean-toolchain`). Build the trusted part
   once: `lake build SvGolf tasks svgolf-eval` (`check.py` does this itself in its `trusted` stage unless
@@ -98,7 +98,7 @@ Run from the repository's root. The module header, port names, order and widths 
 | `... --postsynth full` (or `SVGOLF_POSTSYNTH=full`) | the post-synthesis stage on the task's whole vector budget: what verification and the leaderboard run | longer, per task |
 | `... --keep` / `--stage-dir DIR` | the result's `dev_hint` is the command that recompiles only your `Solution.lean`: the fast inner loop for the proof | |
 | `python3.12 score/ppa.py solution.sv --task tasks/add --no-mapped [--path]` | the golfing inner loop: the ranked numbers alone (sky130 um^2 and ps, whose product is ranked, with the GE columns; `--path` the critical path; the source gate and Yosys, no banlist, no ls-sv, no Lean; needs the pinned liberty, `--fetch-liberty`) | about 2 s |
-| `... --pdk asap7` | the same design on ASAP7, the ASAP7 view's numbers (`area_um2_asap7`, `delay_ps_asap7`), which `leaderboard.py add` measures and binds for every record: weigh a design on both; needs the five pinned files, `python3.12 score/ppa.py --pdk asap7 --fetch-liberty` | about 2 s |
+| `... --pdk asap7` | internal maintenance weighing used to bind a later routed run; never present it as a public ASAP7 result | about 2 s |
 | `python3.12 score/score.py solution.sv --task tasks/add` | the GE columns alone (Yosys, no Lean) | seconds |
 | `python3.12 check/postsynth.py --task tasks/add solution.sv` | the post-synthesis check alone, at any `--point N=32` | needs `svgolf-eval` built |
 
@@ -300,11 +300,8 @@ pull request's check refuse a record that breaks any of them, and the seventh is
 * **The pinned tools, one command.** `python3.12 score/yosys_wasm.py --self-check` checks the rating build of
   Yosys, the same program on every machine, so the numbers you make are the board's; `add` stops when it is not the
   pinned one, and the pull request's check prints the versions it ran with.
-* **Measure both libraries.** `add` measures every record on sky130 and on ASAP7 (the cells only, flow A0'),
-  fetching the five pinned ASAP7 liberty files first (`python3.12 score/ppa.py --pdk asap7 --fetch-liberty`, each
-  checked by its hash), and binds its ASAP7 columns in `leaderboard/asap7/<task>.json`; `submit` measures them where
-  they are missing, and the pull request's check measures them again, so a writeup may give its record's ASAP7
-  numbers. In the golfing loop, weigh a design on both: `score/ppa.py` with and without `--pdk asap7`.
+* **Keep routed ASAP7 distinct.** The historical ASAP7 table is internal maintenance data used to bind routed runs;
+  public pages and tools show only a placed-and-routed result, or `ASAP7: not placed and routed yet`.
 * **Short notes, the story in the writeup.** The notes say in one line what the design is, in at most 300
   characters: `add`, `submit` and the pull request's check refuse a longer note on a record submitted from
   2026-11-25 on. The idea, the proof and the dead ends go in the writeup.

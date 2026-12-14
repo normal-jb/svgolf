@@ -72,7 +72,6 @@ research only. Then:
 python3.12 -m pip install -r requirements.txt   # pyslang 11.0.0, the extractor's SystemVerilog frontend
 lake build                                      # the trusted Lean and the checker's evaluator ("Building")
 python3.12 score/ppa.py --fetch-liberty         # the pinned sky130 liberty (12.8 MB, checked by its hash)
-python3.12 score/ppa.py --pdk asap7 --fetch-liberty   # the five pinned ASAP7 files (46 MB, each checked by its hash)
 ```
 
 Where the system marks its Python externally managed (`pip` refuses to install), make a virtual environment
@@ -108,7 +107,7 @@ python3.12 check.py tasks/add solution.sv --unproved
 python3.12 check.py tasks/add solution.sv Solution.lean
 # 3. record it (re-runs the check IN FULL MODE, in the OS sandbox: the leaderboard's artifacts are never light).
 #    It writes leaderboard/data/add/, the directory a pull request adds; add --data-dir DIR for a private trial.
-#    It measures both libraries: sky130 in the check, then ASAP7 (leaderboard/asap7/add.json; --no-asap7: offline)
+#    It measures sky130 for the public score; internal ASAP7 maintenance data may be refreshed separately
 python3.12 leaderboard/leaderboard.py add --task add --player YOUR_HANDLE --assisted-by "TOOL OR MODEL" \
     --sv solution.sv --lean Solution.lean
 ```
@@ -127,14 +126,13 @@ steps for doing by hand).
 ```bash
 python3.12 score/ppa.py solution.sv --task tasks/add --no-mapped          # the ranked area and delay
 python3.12 score/ppa.py solution.sv --task tasks/add --no-mapped --path   # ... and the critical path, net by net
-python3.12 score/ppa.py --pdk asap7 solution.sv --task tasks/add --no-mapped   # the same design on ASAP7
 ```
 
 It runs the source gate and the pinned flow and prints `ppa.area_um2_sky130` and `ppa.delay_ps_sky130`, whose
 product is the ranked number (`--no-mapped` leaves out the extra flow A1'); its last line on stderr says them in one
 line, `ppa (sky130 A0'): area 460.4416 um^2, delay 2611 ps; area x delay = 1202.21 um2*ns` for the adder's par.
-With `--pdk asap7` the same run weighs the design on ASAP7 (`ppa.area_um2_asap7`, `ppa.delay_ps_asap7`; the five
-pinned files of Step 0), the numbers `add` binds in the ASAP7 view: weigh a design on both. A
+The routed ASAP7 course is reported only after place and route; cells-only ASAP7 measurements are internal maintenance
+data and are never a public score. A
 clocked task's run (`--seq`) gives the period instead, and with `--latency n` the ranked score, area x n cycles x
 period. It does not check the banlist,
 the 4-state rules, whether ls-sv can read the design, the post-synthesis simulation or the task's function,
@@ -1746,7 +1744,7 @@ in NAND2 gate equivalents (`area_mge`), depth (`ltp -noff`) and flow A1' are EXT
 the score, ranked by nothing. "Reproduce a score" (the end of this section, and
 [score/PPA.md](score/PPA.md)'s section of that name) gives every ranked number again, bit for bit. sky130 is the
 default course; the second course is ASAP7 placed and routed ("How the routed course is scored", at the end of this
-section), whose input is the cells-only ASAP7 view ("The ASAP7 view").
+section), whose routed flow binds the stored design netlist.
 
 **The build ratings use** (decided 2026-11-24). Every ranked number, on the boards and on the site, is made by one
 program, and it is the same program on every machine:
@@ -1801,9 +1799,9 @@ sha256 `011e094340da48932dd0af17da0846519af24cee7de9ae84c11cc78753ab7732`) and i
 2025, sha256 `769348bb154a26d5d97cd877d086893b3c6a1c8242343a505025bad62c7fa653`). On 2026-11-24 every record was
 measured again on the new build (`leaderboard.py remake --measure`: the proof checked again, the scores measured
 again, the player, the date, the assistance and the notes kept): three scores moved, all fdivp (its par -1.11%, tidereckon's Newton divider +1.11%, loamstep's D2 +3.00%; their A1'
-columns moved too), every other score stayed the same, and no board's order changed. The ASAP7 view's numbers come from the same
-build and the same `score/ppa.py`, with `score/ppa_pins_asap7.json` and its five pinned liberty files in place of the
-sky130 pins and liberty. The module, its packages and these measurements are data (`score/reference_build.json`),
+columns moved too), every other score stayed the same, and no board's order changed. The routed ASAP7 flow uses the same
+pinned build and the same `score/ppa.py`, with `score/ppa_pins_asap7.json` and its five pinned liberty files. The module,
+its packages and these measurements are data (`score/reference_build.json`),
 which the site's rules page and every task's score card read; `tests/site/test_rating_build.py` checks that this
 paragraph states them, and `tests/checker/test_yosys_wasm.py` pins the canonical RTLIL and netlists of five designs
 byte for byte (two of them designs on which the native builds disagree), which CI runs on Linux and on macOS.
@@ -2014,58 +2012,11 @@ versions and file hashes, prints both Yosys scripts as filled in for the `add` r
 runs the same steps by hand (`srcgate.py`, two `score/yosys_wasm.py -s` runs, `ppa.py --netlist-in`); it was tested by following it
 literally in a scratch copy on the `add` and `aes_sbox` references, bit for bit equal to the goldens.
 
-### The ASAP7 view
+### Internal ASAP7 maintenance data
 
-**sky130 is the default; ASAP7 cells only is the routed course's input** (decided 2026-11-09; 2026-11-12). From
-2026-11-09 the site's selector showed every golf score on sky130 or on these cells-only ASAP7 numbers; since 2026-11-12
-its second course is ASAP7 placed and routed ("How the routed course is scored", below), which places and routes the
-netlist this view weighs. The cells-only numbers stay: they are the netlist the routed course places, the period of its
-clock, and a column of each record page (in its overview's fold of more numbers: "cells only (A0′)", with the wire
-cost against it); `leaderboard.py board --pdk asap7` prints their boards. The records keep their sky130 columns; GE
-and depth do not depend on the library.
+**sky130 is the public course; ASAP7 means placed and routed.** The repository retains historical ASAP7 maintenance measurements in `leaderboard/asap7/<task>.json` because the routed flow uses them to bind the placed netlist and its scoring point. These measurements are internal data only: they are not shown in the site selector, boards, record cards, charts, writeups generated by the site, or public leaderboard output.
 
-**How ASAP7 is scored.** The same scored netlist as sky130's score (the pinned flow does not depend on the library),
-weighed by `score/ppa.py --pdk asap7` (flow A0', `asap7_a0_v1`): each gate its least-area ASAP7 build, repaired by
-buffering only, an illegal netlist rejected, no wires and no place and route (like sky130's score), timed by the same
-static analysis. The area is in um^2 (exact in
-1e-5 um^2), the time in ps (the critical-path delay; on a clocked task cycles x the register-to-register period). The
-library is asap7sc7p5t rev 28 (RVT, typical corner, 0.70 V, 25 C): five liberty files of The OpenROAD Project's
-OpenROAD-flow-scripts (commit `a1a6c3ff`, each file with its BSD 3-Clause licence header), fetched at pinned hashes,
-never vendored (decided 2026-11-10).
-
-**What ASAP7 is, and its quirks.** ASAP7 is a predictive 7 nm library made for research: it has never been fabricated,
-so no chip can confirm its numbers, where sky130 is a real 130 nm process. What it forces on the scorer, each choice
-pinned with its reason in `score/ppa_pins_asap7.json`:
-
-* it has no MUX, A&!B or A|!B cell, so those gates cost two cells each (an inverter in front);
-* its x1 flip-flop has only an inverted output, so every flop gets an inverter forming Q;
-* its timing tables start above the smallest input loads, so a read below a table's grid is read at the grid's floor
-  (counted, and a floored delay errs slow) where sky130 rejects the netlist; above a grid the rule is sky130's;
-* its timing setup is scaled from sky130's by the same reasons: a 20 ps input ramp, 2.5 fF per output bit, every input
-  driven by `BUFx8`;
-* its tie cells declare no capacitance limit, so one is pinned.
-
-The two libraries order the designs by area almost alike (a sky130 area is 63 to 72 times the ASAP7 one) and differ on
-time, because they price AND, OR, XOR and MUX against NAND differently; so area x time can reorder close designs, and
-does on the `add` and `mul` boards.
-
-**Where the numbers live.** Not in the records, whose hash and address would change for a column that is a pure
-function of the netlist they already pin: in `leaderboard/asap7/<task>.json`, one entry per design file a task's pages
-show or will show (every record, proved reference and baseline), bound to its record by the canonical text, the canonical RTLIL, the
-GE columns, the cycles and the scored netlist. `leaderboard.py add` measures a new record's entry and binds it there
-itself (decided 2026-11-25: every record is measured on both libraries; `add --no-asap7` leaves it out, offline),
-`leaderboard.py asap7 --write` measures a whole task (a re-seeded record, a new version of the pins),
-`leaderboard.py asap7` checks them, and `asap7 --rescore` and `verify` weigh them again and require the same
-numbers, bit for bit. A design the ASAP7 view would show without a bound entry is "not ranked" or "–" there, never a
-sky130 number, and the site build warns about it (fatal under `--strict`, so a published site has the whole view)
-([leaderboard/README.md](leaderboard/README.md), "The ASAP7 view"; [score/PPA.md](score/PPA.md), "ASAP7: an alternative
-library", has every choice and measurement).
-
-```bash
-python3.12 score/ppa.py --pdk asap7 --fetch-liberty                                 # once: the five pinned files
-python3.12 score/ppa.py SOLUTION.sv --task tasks/<name> --pdk asap7 --no-mapped     # a design's ASAP7 numbers
-python3.12 leaderboard/leaderboard.py board --task <name> --pdk asap7               # the ASAP7 board
-```
+The public status for a design without a valid routed result is exactly **ASAP7: not placed and routed yet**. A routed result is shown only after its pinned flow, checks and table binding pass. The maintenance command `leaderboard.py asap7` checks or refreshes the stored internal tables; it does not publish an ASAP7 score.
 
 ### How the routed course is scored
 
@@ -2076,13 +2027,13 @@ On the routed course every golf score of the site is the routed one: the boards 
 under par, the score chart, the area-time plots and each record's overview (a record page's Charts tab draws the other
 course's area-time plot too, after the chosen course's and under its name). The browser remembers the choice (where it
 allows it) and the address carries it: `?pdk=asap7pnr`, and `?pdk=sky130` once a reader has chosen a course. An old
-address with `?pdk=asap7`, the cells-only view this course replaced, shows the routed course and says so. Without
+address with `?pdk=asap7` is redirected to the routed course and says so. Without
 JavaScript the site shows sky130. Both courses are ranked when the site is built, by `leaderboard.py`'s own functions
 (`board --pdk asap7pnr`), under the same rules (area x time, par, ties); a score on one course is never compared with a
 score on the other. The netlist cards, the scaling view and the task texts stay sky130's, each labelled so on the routed
 course.
 
-**The flow.** Each design's ASAP7 netlist (the repaired netlist of "The ASAP7 view", above) is placed and routed by
+**The flow.** Each design's ASAP7 netlist (the repaired netlist bound to the routed run) is placed and routed by
 OpenROAD-flow-scripts from one pinned image (`openroad/orfs`, used by digest, x86-64 only) in its minimal flow `min_v1`:
 a floorplan at 40% core utilisation, placement, a clocked task's clock tree, routing, then the flow's own equivalence
 check. Nothing optimises the design for speed (no timing-driven placement, no timing repair): the flow adds only what a
@@ -2146,7 +2097,7 @@ has not been made, so that it gives the committed numbers is expected, not yet s
 **Not routed yet.** A record is placed and routed after it is recorded, on a course host. Until its run is in
 `leaderboard/asap7pnr/<task>.json`, bound to its design file (its sha256), to its ASAP7 netlist, to the task's scoring
 point and to the current pins, the routed course lists it under "Not ranked" with the reason ("not routed yet: place
-and route pending" while it has no run) and shows a dash: never a cells-only number or an older one in its place.
+and route pending" while it has no run) and shows a dash: never an internal or stale number in its place.
 Since 2026-11-13 every design the tasks show (52 design files: records, references and baselines, the 13 matmul
 architecture records included) has a routed score, except a record added after that day until its run is made
 (thirteen matmul records, recorded 2026-11-19, 2026-11-20, ten on 2026-11-23 and one on 2026-11-24, two arbiter
@@ -2244,7 +2195,7 @@ GE area and depth, and `pareto` lists their frontier, also for exploring.
 ```bash
 # record it: runs check.py on the pair and writes the record only if it is ACCEPTED, into
 # leaderboard/data/add/, the directory a pull request adds (--data-dir DIR: a private trial elsewhere);
-# then measures it on ASAP7 too and binds those columns in leaderboard/asap7/add.json (--no-asap7: offline)
+# may refresh internal ASAP7 maintenance data in leaderboard/asap7/add.json (--no-asap7: skip it)
 python3.12 leaderboard/leaderboard.py add --task add --player YOUR_HANDLE --assisted-by "TOOL OR MODEL" \
     --sv solution.sv --lean Solution.lean
 # hand it in: the pull request that adds the record's three files (--dry-run: the steps, nothing sent)
@@ -2253,7 +2204,7 @@ python3.12 leaderboard/leaderboard.py pareto --task add        # the (sky130 are
 python3.12 leaderboard/leaderboard.py pareto --task add --axes area_mge,depth      # opt-in: the frontier over other columns (here GE)
 python3.12 leaderboard/leaderboard.py pareto --task add --axes area_um2_sky130_mapped_v1,mapped_delay_sky130_v1   # ... over flow A1''s columns
 python3.12 leaderboard/leaderboard.py board  --task add       # the table by area x time (--format json too)
-python3.12 leaderboard/leaderboard.py board  --task add --pdk asap7   # the same on ASAP7 (the site's ASAP7 view)
+python3.12 leaderboard/leaderboard.py board  --task add --pdk asap7pnr # ASAP7 placed-and-routed board
 python3.12 leaderboard/leaderboard.py verify                  # re-verify every stored record
 python3.12 leaderboard/leaderboard.py export --out LEADERBOARD.md   # all tasks, Markdown
 ```
@@ -2455,11 +2406,8 @@ the board are not judged again: records are append-only.
 * **The pinned tools, one command.** `python3.12 score/yosys_wasm.py --self-check` checks the rating build of
   Yosys, the same program on every machine, so the numbers you make are the board's; `add` stops when it is not the
   pinned one, and the pull request's check prints the versions it ran with.
-* **Measure both libraries.** `add` measures every record on sky130 and on ASAP7 (the cells only, flow A0'),
-  fetching the five pinned ASAP7 liberty files first (`python3.12 score/ppa.py --pdk asap7 --fetch-liberty`, each
-  checked by its hash), and binds its ASAP7 columns in `leaderboard/asap7/<task>.json`; `submit` measures them where
-  they are missing, and the pull request's check measures them again, so a writeup may give its record's ASAP7
-  numbers. In the golfing loop, weigh a design on both: `score/ppa.py` with and without `--pdk asap7`.
+* **Keep routed ASAP7 distinct.** The historical ASAP7 table is internal maintenance data used to bind routed runs;
+  public pages and tools show only a placed-and-routed result, or `ASAP7: not placed and routed yet`.
 * **Short notes, the story in the writeup.** The notes say in one line what the design is, in at most 300
   characters: `add`, `submit` and the pull request's check refuse a longer note on a record submitted from
   2026-11-25 on. The idea, the proof and the dead ends go in the writeup.
@@ -2925,8 +2873,7 @@ it does not show.
 
 **The composed score.** A design of the scored size (16,384 multiply-accumulate cells in the plain array) cannot be
 flattened by the rating build, so every distinct module is synthesized once, in a Yosys of its own with its child
-modules as black boxes, and the score is composed (`composed_asap7_v3`, the ASAP7 cells-only view of [The ASAP7
-view](#the-asap7-view)):
+modules as black boxes, and the score is composed (`composed_asap7_v3`, the internal exploration score):
 
 - area = sum over the modules of instances x the module's own cells, plus the blocks of the SRAM catalogue
   ([score/sram_asap7.json](score/sram_asap7.json)) at their table areas;
@@ -2957,5 +2904,5 @@ setup times (decided 2026-11-30; score/sram_asap7.json carries them from the pin
 score, the task's plain design marked as its reference point. A player's entry names its player and what helped,
 and has a short note and a writeup, as a record does. Every entry has a page of its own, drawn as a record's page
 is (the three cards, the tabs), with the entry's numbers from the board and its writeup in the Writeup tab; the header
-shows the one course those numbers are on, ASAP7 cells only, composed. An entry moves to a ranked board only with a
+shows the internal composed exploration score. An entry moves to a ranked board only with a
 kernel-checked proof of the statement the task will get.

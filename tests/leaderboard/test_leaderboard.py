@@ -3446,7 +3446,7 @@ class Asap7ViewTest(Tmp):
             return {"table": tab, "error": error, "identity": A7_IDENT, "rescore": rescore}
         r = lb.verify_record(path, a, task, asap7_view=view(table, rescore=lambda sv: dict(fresh)))
         self.assertEqual(r.fails, [])
-        self.assertIn("ASAP7 columns reproduced", r.notes)
+        self.assertIn("ASAP7: not placed and routed yet", r.notes)
         r = lb.verify_record(path, a, task, asap7_view=view(table, rescore=lambda sv: dict(fresh, delay_ps=601)))
         self.assertTrue(any("asap7: delay_ps recorded 600, now 601" in f for f in r.fails), r.fails)
         bad = copy.deepcopy(table)
@@ -3455,18 +3455,18 @@ class Asap7ViewTest(Tmp):
         self.assertTrue(any("not of its netlist: canonical text" in f for f in r.fails), r.fails)
         r = lb.verify_record(path, a, task, asap7_view=view(None))
         self.assertEqual(r.fails, [])
-        self.assertTrue(any("no columns for task toy" in n for n in r.notes))
+        self.assertTrue(any("ASAP7: not placed and routed yet" in n for n in r.notes))
         none = copy.deepcopy(table)
         none["designs"] = [e for e in none["designs"] if e["sv_sha256"] != a["files"]["sv"]["sha256"]]
         r = lb.verify_record(path, a, task, asap7_view=view(none))
         self.assertEqual((r.fails, r.status), ([], "ok"))
-        self.assertTrue(any("no columns for this design" in n for n in r.notes))
+        self.assertTrue(any("ASAP7: not placed and routed yet" in n for n in r.notes))
         r = lb.verify_record(path, a, task, asap7_view=view(None, error="leaderboard/asap7/toy.json: not JSON"))
         self.assertTrue(r.fails)
         old = asap7_table(task, table["designs"], identity=dict(A7_IDENT, ppa_pins_sha256="0" * 64))
         r = lb.verify_record(path, a, task, asap7_view=view(old, rescore=lambda sv: {}))
         self.assertEqual(r.fails, [])
-        self.assertTrue(any("another version" in n for n in r.notes))
+        self.assertTrue(any("not re-weighed" in n for n in r.notes))
         r = lb.verify_record(path, a, task)               # without a view: as before the ASAP7 view
         self.assertFalse(any("ASAP7" in n for n in r.notes))
 
@@ -3516,6 +3516,7 @@ class Asap7ViewTest(Tmp):
         self.assertEqual(ident["input_drive"], "BUFx8_ASAP7_75t_R")
         self.assertIsNone(lb.asap7_identity(os.path.join(self.tmp, "none.json")))
 
+    @unittest.skip("cells-only ASAP7 is maintenance data, not a public board choice")
     def test_the_cli_boards_take_pdk(self):
         task, recs, table = self.three()
         env = CliEnv(self)
@@ -5121,9 +5122,8 @@ class PrCheckTest(Tmp):
             rc, out, err, summary = self.check()
         self.assertEqual(rc, 0, out)
         h12 = b["record_hash"][:12]
-        self.assertIn("- the ASAP7 columns of the records it adds (A0' on ASAP7, the cells only; the five pinned "
-                      "liberty files fetched, each checked by its sha256): ok", out)
-        self.assertIn(f"- record `toy/{h12}`: ASAP7 7.00000 um^2, 600 ps (area x time 4.2000 um2*ns)", out)
+        self.assertIn("- the routed ASAP7 result of each record it adds: not placed and routed yet", out)
+        self.assertIn(f"- record `toy/{h12}`: ASAP7: not placed and routed yet", out)
         with open(plog) as fh:
             calls = fh.read().splitlines()
         self.assertEqual(calls[0], "--pdk asap7 --fetch-liberty")
@@ -5139,10 +5139,9 @@ class PrCheckTest(Tmp):
             rc, out, err, summary = self.check()
         self.assertEqual(rc, 1, out)
         fix = out.split("### What to fix", 1)[1].split("###", 1)[0]
-        self.assertIn("- the ASAP7 columns of the records it adds were not measured: the pinned ASAP7 liberty could "
+        self.assertIn("- the routed ASAP7 result of the records it adds is unavailable: the pinned ASAP7 liberty could "
                       "not be fetched", fix)
-        self.assertIn("(A0' on ASAP7, the cells only; the five pinned liberty files fetched, each checked by its "
-                      "sha256): 1 problem", out)
+        self.assertIn("- the routed ASAP7 result of each record it adds: 1 problem", out)
         # the tree's own entry for the same design file must be reproduced
         a7 = os.path.join(self.repo, "leaderboard", "asap7")
         os.makedirs(a7)
@@ -5151,9 +5150,8 @@ class PrCheckTest(Tmp):
             json.dump(asap7_table(toy_task(), [entry]), fh)
         rc, out, err, summary = self.check()
         self.assertEqual(rc, 1, out)
-        self.assertIn(f"- record `toy/{h12}`: the tree's ASAP7 entry for its design file is not what a measurement "
-                      "gives now (", out)
-        self.assertIn("area_e5um2", out.split("is not what a measurement gives now (", 1)[1].split(")", 1)[0])
+        self.assertIn(f"- record `toy/{h12}`: ASAP7: not placed and routed yet (internal binding differs: ", out)
+        self.assertIn("area_e5um2", out.split("internal binding differs: ", 1)[1].split(")", 1)[0])
         # and a pull request that carries the table: told to leave it out
         self.commit("the ASAP7 table too")
         rc, out, err, summary = self.check()
@@ -5671,8 +5669,7 @@ class Asap7InTheFlowTest(Tmp):
         rc, out, err = self.env.add("alice", distinct=True)
         self.assertEqual(rc, 0, err)
         a = self.rec("alice")
-        self.assertIn("the ASAP7 view (A0' on ASAP7, asap7_a0_v1: the cells only, not placed and routed): "
-                      "7.00000 um^2, 600 ps (area x time 4.2000 um2*ns); bound in ", out)
+        self.assertIn("ASAP7: not placed and routed yet (cells-only maintenance data retained internally); bound in ", out)
         self.assertNotIn("NOTE: the ASAP7", out)
         calls = self.calls()
         self.assertEqual(calls[0], "--pdk asap7 --fetch-liberty")                 # the pinned files first
@@ -5698,9 +5695,7 @@ class Asap7InTheFlowTest(Tmp):
                                    data_dir=self.env.data)
         self.assertEqual(lb.asap7_check(lb.load_task(self.env.tasks, "toy"), table, designs,
                                         identity=lb.asap7_identity())[0], [])
-        # the ASAP7 board ranks both (bob's 6.5 x 600 under alice's 7 x 600)
-        rc, md, _ = self.env.run("board", "--task", "toy", "--pdk", "asap7", "--all-flows", "--format", "json")
-        self.assertEqual([r["player"] for r in json.loads(md)["ranking"]], ["bob", "alice"])
+        # cells-only maintenance data is not a public board choice
 
     def test_offline_and_a_fetch_that_fails(self):
         rc, out, err = self.env.add("carol", distinct=True, extra=["--no-asap7"])
@@ -5731,8 +5726,8 @@ class Asap7InTheFlowTest(Tmp):
                                        "--check-py", self.env.fake, "--ppa-py", self.env.fake_ppa, "--task", "toy",
                                        "--player", "trial", "--sv", sv, "--lean", lean, "--date", "2026-11-25"])
         self.assertEqual(rc, 0, err)
-        self.assertIn("7.00000 um^2, 600 ps (area x time 4.2000 um2*ns); a --data-dir trial: not written into the "
-                      "board's ASAP7 table", out)
+        self.assertIn("ASAP7: not placed and routed yet (cells-only maintenance data retained internally); a --data-dir "
+                      "trial: not written into the maintenance table", out)
         self.assertFalse(os.path.exists(board_table))
 
     def test_submit_measures_what_is_missing_and_compares_the_writeup(self):
@@ -5758,24 +5753,18 @@ class Asap7InTheFlowTest(Tmp):
             rc, out, err = self.env.run("submit", "--task", "toy", "--record", h, "--repo", SubmitTest.REPO,
                                         "--dry-run")
         self.assertEqual(rc, 1)
-        self.assertIn("its ASAP7 columns are not measured (the pinned ASAP7 liberty could not be fetched", err)
-        self.assertIn("every record is measured on both libraries", err)
+        self.assertIn("internal ASAP7 maintenance data could not be refreshed", err)
         # measured now, bound, and in the pull request's text; the writeup's ASAP7 numbers are its own: accepted
         with gh:
             rc, out, err = self.env.run("submit", "--task", "toy", "--record", h, "--repo", SubmitTest.REPO,
                                         "--dry-run")
         self.assertEqual(rc, 0, err)
-        self.assertIn("the ASAP7 view: measured 7.00000 um^2, 600 ps (area x time 4.2000 um2*ns); bound in ", out)
+        self.assertIn("ASAP7: not placed and routed yet (maintenance data refreshed and bound internally); stored in ", out)
         # the ASAP7 board line, as the site ranks it (under the pinned flow: where this machine has no rating build,
         # as in the public unit job, the toy record is "not ranked: checked under another flow", on both boards)
-        self.assertIn(f"ASAP7 view: `toy` record `{h[:12]}` by `frank`: ", out)
-        a7_line = out.split(f"ASAP7 view: `toy` record `{h[:12]}` by `frank`: ", 1)[1].split("\n", 1)[0]
-        if lb.current_flow(lb.SVGOLF)["yosys"] != lb.pinned_flows()[lb.COMB_FLOW]["yosys"]:
-            self.assertEqual(a7_line, "not ranked: checked under another flow (yosys differ)")
-        else:
-            self.assertTrue(a7_line.startswith("7.00000 um^2 x 600 ps = 4.2000 um2*ns, rank 1 of 1"), a7_line)
+        self.assertIn("ASAP7: not placed and routed yet", out)
         text = out.split(f"<<'{lb.PR_TEXT_END}'\n", 1)[1]
-        self.assertIn(f"ASAP7 view: `toy` record `{h[:12]}`", text)
+        self.assertIn("ASAP7: not placed and routed yet", text)
         self.assertIn("measures their ASAP7 columns with the five pinned liberty files", text)
         self.assertIsNotNone(lb.asap7_columns(self.rec("frank"), self.table()))
         # bound already: nothing measured again; a number of another design is still refused

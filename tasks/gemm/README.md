@@ -68,12 +68,9 @@ $$
 \text{score} = \text{area} \times \text{cycles} \times P
 $$
 
-in mm²·ms per job, lower is better: the design's ASAP7 area times the cycles of the scored job (`N = 4096`,
-`batch = 4096`, `LGE = 7`) times its clock period $P$. The score is **composed**: every module is synthesized and
-weighed alone on the ASAP7 cells-only view (each gate one cell of the open library, no wires); the area is their sum
-and $P$ the slowest module's period, or a slower clock the entry declares. **par**, the plain classical array, is the
-reference point: "× par" is a score divided by par's. The rest, from the hierarchy rule to the ABC script an entry
-may declare: [scoring](RULES.md#scoring).
+The repository retains an internal composed estimate for maintenance, but it is not an ASAP7 result. Public pages show
+**ASAP7: not placed and routed yet** until the design has a valid placed-and-routed run. The routed score, when present,
+is the reference point for ASAP7; see [scoring](RULES.md#scoring) for the flow and binding rules.
 
 ## Start here
 
@@ -96,7 +93,6 @@ git -C "$dep" remote add origin https://github.com/thomasnormal/lean-surfaces
 git -C "$dep" sparse-checkout set --no-cone /LeanModels/ /docs/sv-refusals.json /extractors/sv/ /tools/gen_sv_refusals.py
 git -C "$dep" fetch -q --depth 1 --filter=blob:none origin "$rev"
 git -C "$dep" checkout -q FETCH_HEAD
-python3.12 score/ppa.py --pdk asap7 --fetch-liberty
 ```
 
 ### Checking an entry
@@ -116,7 +112,7 @@ python3.12 check.py tasks/gemm design.sv --unproved --declare design.json --json
 
 **What a pass looks like.** A pass exits with status 0 and its JSON result (on stdout, and in the `--json` file) says
 `"stage": "unproved"`, `"unproved_ok": true` and `"accepted": false`: no gemm entry is accepted without a proof. A
-scored run's last line on stderr is its composed score (`composed (asap7 cells only, unproved): ... mm2*ms per job`).
+scored run has no public ASAP7 number until place and route completes.
 A failure exits with status 1, its stage in `"stage"` and the reason in `"errors"`.
 
 `design.json` is the entry's **declaration**; the smallest is

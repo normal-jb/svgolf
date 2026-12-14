@@ -830,7 +830,7 @@ class SiteTest(unittest.TestCase):
         rules = self.files["rules.html"].decode("utf-8")
         for id_ in ("task-page-numbers", "par-record-under-par", "clock-period", "score-chart"):
             self.assertIn(id_, self.pages["rules.html"].ids)
-        at = [rules.index(f'id="{i}"') for i in ("scoring", "the-asap7-view", build.ASAP7PNR_ANCHOR, "task-page-numbers",
+        at = [rules.index(f'id="{i}"') for i in ("scoring", build.ASAP7PNR_ANCHOR, "task-page-numbers",
                                                  "rating-build")]
         self.assertEqual(at, sorted(at))
         self.assertIn('href="#task-page-numbers"', rules.split('<article', 1)[0])          # the contents
@@ -1040,7 +1040,8 @@ class SiteTest(unittest.TestCase):
         for path, p in self.pages.items():
             srcs = [a.get("src", "") for tag, a in p.tags if tag == "script" and a.get("src")]
             uses = any(s.endswith("charts.js") for s in srcs)
-            self.assertEqual(uses, bool(detail.fullmatch(path)), path)
+            exploration_without_public_chart = path in ("explore/gemm/index.html", "explore/gemm2/index.html")
+            self.assertEqual(uses, bool(detail.fullmatch(path)) and not exploration_without_public_chart, path)
         for t in self.listed:
             with self.subTest(task=t):
                 html_ = self.files[f"tasks/{t}/index.html"].decode("utf-8")
@@ -2001,10 +2002,9 @@ class SiteTest(unittest.TestCase):
                     self.assertLess(walk, html_.index('id="score"'))                  # the steps before the chart
                     self.assertEqual(re.findall(r'<section class="card" id="submit">', html_), [])
                     continue
-                # (since 2026-11-25 the golfing loop weighs the design on ASAP7 too: five lines)
-                self.assertEqual(len(lines), 5, lines)
+                # The public loop scores sky130; routed ASAP7 is reported only after its place-and-route run.
+                self.assertEqual(len(lines), 4, lines)
                 for ln, start in zip(lines, (f"python3.12 score/ppa.py solution.sv --task tasks/{t} ",
-                                             f"python3.12 score/ppa.py --pdk asap7 solution.sv --task tasks/{t} ",
                                              f"python3.12 check.py tasks/{t} solution.sv --unproved",
                                              f"python3.12 check.py tasks/{t} solution.sv Solution.lean",
                                              f"python3.12 leaderboard/leaderboard.py add --task {t} ")):
@@ -2269,21 +2269,18 @@ class SiteTest(unittest.TestCase):
         for t in ("add", "matmul"):
             with self.subTest(task=t):
                 part = unwrap(text_of(section(self.files[f"tasks/{t}/index.html"].decode("utf-8"), "submit")))
-                self.assertIn(fetch, part)
-                flag = "--seq" if t == "matmul" else "--no-mapped"
-                self.assertIn(f"python3.12 score/ppa.py --pdk asap7 solution.sv --task tasks/{t} {flag}", part)
-                self.assertIn("then the ASAP7 columns too (both libraries)", part)
+                self.assertNotIn(fetch, part)
+                self.assertNotIn("--pdk asap7", part)
                 self.assertIn("--notes is one optional line (at most 300 characters since 2026-11-25", norm(part))
         llms = self.files["llms.txt"].decode("utf-8")
-        self.assertIn(fetch, llms)
-        self.assertIn("python3.12 score/ppa.py --pdk asap7 solution.sv --task tasks/add --no-mapped", llms)
+        self.assertNotIn(fetch, llms)
+        self.assertNotIn("python3.12 score/ppa.py --pdk asap7", llms)
         readme = read_text_file("README.md")
         quick = readme[readme.index("## Quick start"):readme.index("## Rules")]
-        self.assertIn(fetch, quick)
-        self.assertIn("python3.12 score/ppa.py --pdk asap7 solution.sv --task tasks/add --no-mapped", quick)
-        self.assertIn("It measures both libraries", quick)
+        self.assertNotIn(fetch, quick)
+        self.assertNotIn("python3.12 score/ppa.py --pdk asap7", quick)
         contributing = read_text_file("CONTRIBUTING.md")
-        self.assertIn(fetch, contributing)
+        self.assertNotIn(fetch, contributing)
 
     def test_home_defines_under_par_and_the_clocked_time(self):
         html_ = self.files["index.html"].decode("utf-8")
@@ -3457,9 +3454,9 @@ class SiteTest(unittest.TestCase):
         with open(os.path.join(SVGOLF, "score", "pnr", "pins.json"), encoding="utf-8") as fh:
             img = json.load(fh)["course"]["image"]
         self.assertIn(img["manifest_digest"], text)
-        for said in ("score/pnr/job.py", "score/pnr/run_job.py run", "Two different numbers for one design",
-                     "placed and routed, wires included", "before place and route and without wires"):
+        for said in ("score/pnr/job.py", "score/pnr/run_job.py run", "placed and routed with wires included"):
             self.assertIn(said, text)
+        self.assertNotIn("before place and route and without wires", text)
         add_page = self.html("tasks/add/index.html", "asap7pnr")
         par_routed = re.search(r"<dt>(?:<a [^>]*>)?Par[^<]*(?:</a>)?</dt><dd>([^<]+)<",
                                section(add_page, "numbers")).group(1)
@@ -3927,8 +3924,6 @@ class GuardTest(unittest.TestCase):
         self.assertIn("# the golfing loop, no Lean: area, delay and the critical\n"
                       "#    path, about a second\n"
                       "python3.12 score/ppa.py solution.sv --task tasks/add \\\n    --no-mapped --path\n"
-                      "# ... and the same design on ASAP7 (Step 0's five files)\n"
-                      "python3.12 score/ppa.py --pdk asap7 solution.sv \\\n    --task tasks/add --no-mapped\n"
                       "# 1. no proof needed; ", build.submit_commands(add, card))
         cases = ((lambda s: s.replace("**The route: the `sv_comb`", "**A route: the `sv_comb`"), "no route paragraph"),
                  (lambda s: s.replace("--unproved --tactics --stage-dir stage\n",

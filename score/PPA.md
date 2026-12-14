@@ -465,8 +465,8 @@ python3.12 score/test_points.py
 
 **The records at other sizes** (2026-11-13; measured, not ranked; leaderboard/README.md, "Other sizes"): every
 record's design file, players' and par's, by the same command at the sizes of `leaderboard/sizes.json`, written to
-`leaderboard/sizes/<task>.json` by `leaderboard.py sizes --write`, with the ASAP7 view's cells-only columns on the same
-scored netlist (`ppa.py --netlist-in NET --pdk asap7`). The board still ranks the scoring point alone; at that point
+`leaderboard/sizes/<task>.json` by `leaderboard.py sizes --write`, with internal ASAP7 maintenance columns on the same
+scored netlist. The board still ranks the scoring point alone; at that point
 every column equals the record's own (checked by `--write` and by `leaderboard.py sizes`), the evidence that the other
 sizes come from the scoring flow. Each run has 900 s and 6 GiB for its process tree (`sizes.json` `limits`); a run that
 reaches either is recorded as not measured, never retried under the same pins. The routed course has no data at other
@@ -598,23 +598,9 @@ then gives `ppa.py`'s arrivals to 1 fs per arc; `set_driving_cell` instead would
 drive's zero-load delay ("The input drive"). `score/test_ppa_opensta.py` holds the script (`OPENSTA_TCL`) and OpenSTA's
 recorded numbers.
 
-**The ASAP7 view's numbers, cells only** (decided 2026-11-09: a reader may see the golf scores on ASAP7; sky130 stays the
-default; since 2026-11-12 the routed course stands in its place on the site, and these numbers are its input and a
-column of each record page). The same command with `--pdk asap7` weighs the same scored netlist on the five pinned ASAP7 liberty files (flow A0',
-`asap7_a0_v1`, "ASAP7: an alternative library" below); `leaderboard/asap7/<task>.json` keeps each design's numbers, and
-`leaderboard.py asap7 --rescore` weighs them all again and compares, bit for bit:
-
-```
-python3.12 score/ppa.py --pdk asap7 --fetch-liberty         # once: the five files into score/lib/asap7/ (git-ignored)
-python3.12 score/ppa.py tasks/add/reference/add_n.sv --task tasks/add --pdk asap7 --no-mapped --json add_n_asap7.json
-python3.12 leaderboard/leaderboard.py asap7 --rescore --task add
-```
-
-`add_n_asap7.json` has `ppa.netlist_sha256` `93f94b5a…` (the sky130 run's: the scored netlist does not depend on the
-library), `area_e5um2_asap7` 699840 (6.99840 um^2) and `delay_ps_asap7` 563, so area x time is 3.940 um2*ns, cells
-only: before place and route, without wires. The routed course's number for the same design is another quantity,
-made by one place-and-route run of this netlist ("ASAP7 placed and routed" below; `score/pnr/README.md` has the
-commands).
+**ASAP7 maintenance data.** Historical measurements remain in `leaderboard/asap7/<task>.json` so the routed flow can
+bind a design's netlist and scoring point. They are internal inputs, not a public course or result, and this page does
+not reproduce them. The public ASAP7 result is made only by the placed-and-routed flow described below.
 
 ## The liberty
 

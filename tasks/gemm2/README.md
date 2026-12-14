@@ -85,11 +85,9 @@ $$
 \text{score} = \text{area} \times \text{cycles} \times P
 $$
 
-in mm²·ms per job, lower is better: the design's ASAP7 area times the cycles of the scored job (`N = 4096`,
-`batch = 4096`, `LGE = 7`, `LGR = 5`) times its clock period $P$, composed module by module as gemm's score. Only the
-chip counts: the memory, its size and its traffic are free. What the scored job moved through the memory (the rows it
-read from each region and wrote) is shown beside the score, unranked. **par** is the reference point: "× par" is a
-score divided by par's ([in full](RULES.md#scoring)).
+The repository retains an internal composed estimate for maintenance, but it is not an ASAP7 result. Public pages show
+**ASAP7: not placed and routed yet** until a valid placed-and-routed run exists; the routed result is the only public
+ASAP7 score ([in full](RULES.md#scoring)).
 
 ## Start here
 

@@ -263,8 +263,8 @@ Python on every machine, and the check then stops at stage `extract` ("the extra
 **What a pass looks like.** The check prints one line per stage and per check point on stderr and a JSON result on
 stdout (and into the `--json` file). A pass exits with status 0 and its result says `"stage": "unproved"`,
 `"unproved_ok": true` and `"accepted": false`: `accepted` is false for every gemm entry, because the task has no
-statement yet and nothing is accepted without a proof. A scored run's last line on stderr is its composed score
-(`composed (asap7 cells only, unproved): ... mm2*ms per job`). A failure exits with status 1, its stage in `"stage"`
+statement yet and nothing is accepted without a proof. A scored run has no public ASAP7 number until place and route
+completes; before then the public status is `ASAP7: not placed and routed yet`. A failure exits with status 1, its stage in `"stage"`
 and the reason in `"errors"`. A `--no-score` run measures no period: it runs the scored parameters' jobs at the
 declaration's `period_ps`, else at `--period-ps P`, else at a notional $T_\mathit{BEAT}$ = 1,875 ps, and then its
 result's `notes` say that those cycle counts are a preview.
@@ -421,7 +421,7 @@ $$
 $$
 
 in mm²·ms per job (lower is better), at the scored job `N = 4096`, `batch = 4096`, `LGE = 7`, with the memory at
-$T_\mathit{LAT}$ = 40,000 ps and $T_\mathit{BEAT}$ = 1,875 ps, on the ASAP7 cells-only view (each gate of the pinned
+$T_\mathit{LAT}$ = 40,000 ps and $T_\mathit{BEAT}$ = 1,875 ps, for the routed ASAP7 binding (each gate of the pinned
 netlist one cell of the open ASAP7 library, with its area and delay; no wires). **par**, the plain classical array, is
 the board's reference point, and "× par" is a score divided by par's. The score is **composed**
 ([`score/hier.py`](../../score/hier.py)): every module of a design is weighed alone and the modules are put together,

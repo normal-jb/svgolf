@@ -283,9 +283,9 @@ $$
 \text{score} = \text{area} \times \text{cycles} \times P
 $$
 
-in mm²·ms per job, lower is better, at the scored job, composed on the ASAP7 cells-only view exactly as gemm's score
-([gemm's scoring](../gemm/RULES.md#scoring)): area, every module once and the catalogue blocks by table; $P$, the
-larger of the declared period and the composed one; cycles, the declared formula, confirmed by the scored job's run.
+The repository retains an internal composed estimate for maintenance, but it is not an ASAP7 result. Public pages show
+**ASAP7: not placed and routed yet** until a valid placed-and-routed run exists; the routed result is the only public
+ASAP7 score. The declaration's cycles and layout are still checked at every required point.
 
 ### What is free
 

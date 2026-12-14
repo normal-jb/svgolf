@@ -784,12 +784,9 @@ class DetailTest(unittest.TestCase):
                     for row in ("cells", "flops", "GE", "Fmax-eq.", "unit depth"):
                         self.assertIn(f"<dt>{row}</dt>", facts)
                     if pdk == build.COURSE2:
-                        for row in ("cells only (A0′)", "routed run"):
-                            self.assertIn(f"<dt>{html.escape(row)}</dt>", facts)
-                        # decided 2026-11-17: no "wire cost" (negative on some designs, never analysed); the
-                        # cells-only score is a row of its own, beside the routed one
+                        self.assertIn("<dt>routed run</dt>", facts)
+                        self.assertNotIn("cells only (A0′)", facts)
                         self.assertNotIn("wire cost", facts)
-                        self.assertEqual(facts.count("<dt>cells only (A0′)</dt>"), 3)
                     else:
                         self.assertIn('<a href="#cells">', facts)
                         if rec is not None and (rec.get("ppa") or {}).get("repair"):

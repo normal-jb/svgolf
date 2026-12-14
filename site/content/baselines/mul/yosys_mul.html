@@ -33,20 +33,20 @@
 
 <h2>Where the delay goes</h2>
 
-<p>The critical path on sky130 has 55 cells and ends at $p_{30}$. From the cell that feeds $p_8$ on, it passes the carry of almost every bit up to $p_{30}$, about two cells a bit: 58% of the path's delay comes after the carry leaves column 8. In gates the share is larger, since the chain's cells are faster than those before it: of the 59 gates of the longest path, into $p_{31}$, the last 43 (73%) come after it. On ASAP7 (cells only) the critical path also ends at $p_{30}$, 57 cells long.</p>
+<p>The critical path on sky130 has 55 cells and ends at $p_{30}$. From the cell that feeds $p_8$ on, it passes the carry of almost every bit up to $p_{30}$, about two cells a bit: 58% of the path's delay comes after the carry leaves column 8. In gates the share is larger, since the chain's cells are faster than those before it: of the 59 gates of the longest path, into $p_{31}$, the last 43 (73%) come after the carry leaves column 8. A routed ASAP7 result is reported separately when available.</p>
 
 <p><code>dc2</code> is the step that does it. The same netlist mapped by the same script with only <code>dc2</code> left out is 33 gates deep, the depths of its upper product bits rising and falling between 22 and 33 gates as before the script, and its sky130 critical path is 27 cells long. Leaving out any other step moves the depth by at most two gates: <code>scorr</code> and <code>dretime</code> change nothing, without <code>&amp;fraig</code> it is 60, without <code>&amp;dch</code> 61.</p>
 
 <table>
-<caption>The scored netlist against the same script without dc2, as ratios to the scored netlist (flow A0′, cells only).</caption>
-<thead><tr><th>the pinned script</th><th class="num">depth</th><th class="num">sky130 area</th><th class="num">sky130 delay</th><th class="num">ASAP7 area</th><th class="num">ASAP7 delay</th></tr></thead>
+<caption>The scored netlist against the same script without dc2, as ratios to the scored netlist.</caption>
+<thead><tr><th>the pinned script</th><th class="num">depth</th><th class="num">sky130 area</th><th class="num">sky130 delay</th></tr></thead>
 <tbody>
-<tr><td>as pinned (the scored netlist)</td><td class="num">59</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">1</td></tr>
-<tr><td>without <code>dc2</code></td><td class="num">33</td><td class="num">1.024</td><td class="num">0.746</td><td class="num">1.024</td><td class="num">0.666</td></tr>
+<tr><td>as pinned (the scored netlist)</td><td class="num">59</td><td class="num">1</td><td class="num">1</td></tr>
+<tr><td>without <code>dc2</code></td><td class="num">33</td><td class="num">1.024</td><td class="num">0.746</td></tr>
 </tbody>
 </table>
 
-<p>So <code>dc2</code> saves 2.3% of the area at the cost of a third more delay on sky130, and half again on ASAP7: on area × time the scored netlist is 31% worse on sky130 than it would be without that one step.</p>
+<p>So <code>dc2</code> saves 2.3% of the area at the cost of a third more delay on sky130; on area × time the scored netlist is 31% worse on sky130 than it would be without that one step.</p>
 
 <h2>Why it scores as it does</h2>
 
@@ -72,7 +72,7 @@
 </tbody>
 </table>
 
-<p>On the routed course this baseline is 0.626 × par and 1.478 × the best record. Its cells-only ASAP7 numbers are 131.78862 µm² and 1,139 ps for 1,497 cells: the sky130 gates, plus the inverter each AND-NOT, OR-NOT and multiplexer gate takes in ASAP7.</p>
+<p>On the routed course this baseline is 0.626 × par and 1.478 × the best record. Its routed ASAP7 result is shown only when the pinned place-and-route run is available.</p>
 
 <p>The best record, <a href="../records/9dbe4c4918e14e756df0131e9ca964073143e0e7f32cbe259d6b62a9eb1a66f8.html">9dbe4c4918e1</a>, reduces the rows two at a time in a heap of 4:2 compressors and writes its final adder out gate by gate, a ripple, lookahead blocks of six bits and a ripple tail placed where the tree's columns arrive; its scored netlist is 40 gates deep against this one's 59, and 6.7% smaller on sky130. On the routed course <a href="../records/5ac6c27f98fbc44c9a84b5e97f36ab56641549e738b086e0c7a6e5ed040bf31f.html">5ac6c27f98fb</a>, the same tree with another final adder, is first, 0.05% ahead of it.</p>
 
