@@ -1,0 +1,38 @@
+<h1>thomasnormal's Winograd array, rescheduled, with a hidden read-out</h1>
+
+<p>Player <code>normal-jb</code>. This entry keeps thomasnormal's <code>thomasnormal-wino-2d-v12</code> (the 2D output-stationary staggered Winograd array at 277 ps) and changes only when things happen. The memory traffic is rescheduled around the array, and each full tile's results are read out under the next tile's compute. At the scored job it takes 34,088,771 cycles against the base's 36,557,224 (−6.75%), for 0.17% more area and the same 277 ps period. The check's composed estimate is 6.543 mm²·ms against 7.004 for the base.</p>
+
+<h2>What it was built on</h2>
+
+<p>Everything that computes is thomasnormal's, from <code>wino-2d-v12</code> (branch <code>explore-gemm2-wino-2d-v12</code>): the 32 × 64 staggered Winograd array, the X, W, accumulator and output-queue SRAMs, the scaling chains, the nibble-sliced address arithmetic and the factored control modules, as well as the data and weight layouts and the ABC script from its declaration. The changes are in the control FSMs (<code>gemm2_cfsm</code>, <code>gemm2_mfsm</code>, <code>gemm2_ofsm</code>, <code>gemm2_wrdy</code>, the tile-copy registers), the read-out pipe and output-queue pointer, and two new modules, <code>gemm2_hctl</code> and <code>gemm2_hdsk</code>. The cycle formula is new.</p>
+
+<h2>The idea</h2>
+
+<p>At the scored memory timing (40 ns latency, 1.875 ns a beat, one burst at a time) the base spends much of each tile waiting for memory or for its own tile end. There are two steps.</p>
+
+<ul>
+<li><strong>A tighter schedule.</strong> The next tile's first X and W fetch is issued inside the current tile's last k-step, not after it. One result row is written per k-step, in the gaps between the X and W bursts, so the output queue drains while the array computes. The two halves of a tile's read-out run back to back. These changes save about 5.2%.</li>
+<li><strong>The hidden read-out.</strong> In a tile's first k-step, half of the passes read every accumulator word once and discard it, because each output starts fresh. That word is the previous tile's final result. So a full tile that is not the job's last (for E ≥ 16 and N &gt; E) now skips its drain and read-out. The next tile's first-k-step passes send those words through the scaling chains, which run at the passes' rate. A small deskew (<code>gemm2_hdsk</code>) realigns the four rows of each group. <code>gemm2_hctl</code> writes each quarter into its 64-bit ring slice at an address delayed to match, so the ring holds the usual vector-major rows. That k-step's write slot is given up, because the ring port is busy. Each such tile saves about 2,400 cycles: the drain, the 2,049-cycle read-out and the gap before the next tile. That is −1.60% at the scored job.</li>
+</ul>
+
+<p>The data layout and memory traffic are unchanged: the scored job still writes 4,096 rows. Partial-chunk tiles, N = E jobs and each job's last tile keep the explicit read-out.</p>
+
+<h2>Why it scores as it does</h2>
+
+<p>The official check (<code>check.py --unproved</code>, every stage passed, <code>unproved_ok</code>) composes 692,880.81 µm² × 34,088,771 cycles × 277 ps = 6.543 mm²·ms. At the scored job the measured cycles equal the declared ones, and at most one beat is ever held. The slowest module is <code>gemm2_loops</code> at 277 ps, as in the base. The SRAM is unchanged (6,291,456 bits, 254,256.54 µm²). The hidden read-out's control and deskew add about 1,150 µm², most of it in <code>gemm2_hctl</code>'s 810 flops. The batch-16 small job takes 2,142,061 cycles.</p>
+
+<table><caption>The scored job, the check's composed estimate (ASAP7 cells only, not placed and routed).</caption><thead><tr><th>design</th><th class="num">area, µm²</th><th class="num">period, ps</th><th class="num">cycles</th><th class="num">score, mm²·ms</th></tr></thead><tbody><tr><td>thomasnormal-wino-2d-v12, the base</td><td class="num">691,696.91</td><td class="num">277</td><td class="num">36,557,224</td><td class="num">7.0044</td></tr><tr><td>schedule only (not submitted)</td><td class="num">691,735.46</td><td class="num">277</td><td class="num">34,642,376</td><td class="num">6.638</td></tr><tr><td>this entry</td><td class="num">692,880.81</td><td class="num">277</td><td class="num">34,088,771</td><td class="num">6.5426</td></tr></tbody></table>
+
+<p>The cycle formula (1,791 characters) closes an event model of the new sequencer. It matched the model on 4,400 jobs drawn the way the check draws them. Measured cycles matched it on 528 small points under the four notional timings, 43 E = 128 shapes at the scored memory timing and 68 extra E = 16 runs that exercise the hidden read-out. Making it fit under 2,000 characters took three changes, each affecting only jobs the score does not use. A partial last chunk runs full-length passes. Partial-chunk and N = E tiles write no rows during k-steps. The end-of-job flush starts 3 cycles later, so that every flush costs the same.</p>
+
+<h2>What did not work</h2>
+
+<ul>
+<li>The first hidden read-out passed at some check points and wrote one burst too many at others. Its mode flag had no reset, and under the check's random power-up it sometimes fired a read-out at cycle 4. Every control register that can start an action now resets.</li>
+<li>The hierarchy rule refused a combinational pack strobe and a gated write enable between modules. Both are now registered at their source. Feeding the new strobe into the output queue's occupancy counter as a raw input cost 305 ps there. It is instead merged into the read-out pipe's already registered beat strobe, so the queue modules stay as they were.</li>
+<li>A faster clock buys little now: each k-step's serial X read, W read and row write take about as long as its compute, and the memory serves one burst at a time.</li>
+<li>Sharing each scaling chain between two rows would save about 2.6% of area but cost 1.5% of cycles. It also conflicts with the hidden read-out, which needs every chain at full rate.</li>
+<li>Not tried: dropping the 576-flop address delay line in <code>gemm2_hctl</code> (at most about 0.03%).</li>
+</ul>
+
+<p>Assistance: Claude Code (Claude Opus 5.5) wrote and checked the changes, the declaration and this writeup with the player. The base design is thomasnormal's.</p>
