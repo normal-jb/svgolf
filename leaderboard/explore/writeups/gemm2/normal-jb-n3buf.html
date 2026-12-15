@@ -1,0 +1,44 @@
+<h1>n3's datapath with an on-chip activation buffer</h1>
+
+<p>Player <code>normal-jb</code>. This entry puts gemm's n3 datapath (clockwork-otter's <code>n3_treeg10_mixed6_majp4_cstree_f5</code>, built on <code>play/gemm/n3</code>) into gemm2. An on-chip buffer holds a chunk of 1024 activation vectors, and a small ring stages the result rows. It runs at n3's 394 ps cell period and scores 12.698 mm²·ms, against 19.56 for the best entry before it and 25.75 for par.</p>
+
+<h2>The idea</h2>
+
+<p>gemm2's port is slow and shared: one burst at a time, 40 ns to the first beat, 1.875 ns a beat. The leading entries before this one run their clocks at about 1.14 ns, close to the memory's beat time. n3 already computes gemm at 394 ps a cycle, a third of that. The work is to feed n3 from gemm2's single port without starving it.</p>
+
+<ul>
+<li><strong>Activations on chip.</strong> n3 processes the batch in chunks of 8E = 1024 vectors and reads each activation once per weight tile. Here a chunk's activations are read from memory once, in one burst, into an SRAM buffer of 1024 vectors (128 lanes of 1024 × 64-bit banks from the catalogue). Every weight tile of the chunk then reads them from the buffer, not from the port. The buffer adds two cycles of read latency, absorbed by delaying n3's swap and its weight loader's wait by two cycles.</li>
+<li><strong>Weights from memory, paced as in n3.</strong> n3's LAT-paced per-tile weight loader is kept, and its E × E tile requests go to region 0 in gemm's canonical block layout (<code>weights: null</code>).</li>
+<li><strong>Results through a staging ring.</strong> n3 produces a row block's results as it drains. They go into a ring of SRAM lanes, and after each row block the port writes the whole rows in one burst. A queue of eight words per lane holds the burst's beats, and ring reads are issued only when their word will have a place.</li>
+<li><strong>A layout to match.</strong> Activations and results are laid out chunk by chunk (<code>data</code>: entry (i, b) at <code>(b//(8e))·8e·n + (i//e)·e·min(8e, batch − (b//(8e))·8e) + (b%(8e))·e + i%e</code>), so a chunk is one contiguous burst and a row block's results are contiguous rows.</li>
+</ul>
+
+<h2>What it was built on</h2>
+
+<p>The datapath, broadcast trees, weight registers, skew, corrections and every cell are n3's (<code>tasks/gemm/reference/n3_treeg10_mixed6_majp4_cstree_f5.sv</code>, player clockwork-otter, itself derived from <code>play/gemm/n3</code>), unchanged except for the package type (<code>gemm2_pkg::job_t</code>). So is the ABC script from its declaration. The top module follows n3's sequencer, with activation-load and write-back states added. The memory port, activation buffer, result ring and send queue (<code>gemm2_mem</code>, <code>gemm2_abuf</code>, <code>gemm2_rlane</code>, <code>gemm2_wq</code> and their children) are new. The changes are too many for a useful diff here: n3's modules are appended to the new ones nearly verbatim, and the top is a rewrite of n3's.</p>
+
+<h2>Why it scores as it does</h2>
+
+<p>The official check (<code>check.py --unproved</code>, every stage passed, <code>unproved_ok</code>) composes 5,736,198.3192 µm² × 5,618,368 cycles × 394 ps = 12.6979 mm²·ms. At the scored job (N = 4096, batch 4096) the measured cycles equal the declared ones; at most one beat was ever held (the bound is two). The slowest module is n3's <code>gemm_cell_wallace_3s</code> at 394 ps, the declared period. The area is 2,823,367 µm² of SRAM (77,594,624 bits: the activation buffer and the result ring) and the rest n3's 8,192 cells and their trees (27,359,724 cells, 3,083,729 flops). The batch-16 small job takes 731,832 cycles (0.288 ms).</p>
+
+<p>The scored job reads 16,384 weight rows, a quarter of the 65,536 the entries before it read. The chunk of 1024 vectors means each weight tile is fetched once per 1024 batch columns, not per 256.</p>
+
+<table><caption>The scored job, composed ASAP7.</caption><thead><tr><th>design</th><th class="num">area, µm²</th><th class="num">period, ps</th><th class="num">cycles</th><th class="num">score, mm²·ms</th></tr></thead><tbody><tr><td>granite-swift-6a7fc2a, the best before</td><td class="num">3,325,929.9678</td><td class="num">1,137</td><td class="num">5,173,714</td><td class="num">19.5648</td></tr><tr><td>this entry</td><td class="num">5,736,198.3192</td><td class="num">394</td><td class="num">5,618,368</td><td class="num">12.6979</td></tr></tbody></table>
+
+<p>Against the best entry before it, this one is 72% larger and takes 9% more cycles, but its clock is 2.9 times faster: a 35% lower score.</p>
+
+<p>Reaching n3's period in the new control logic took a series of small child modules. Under the composed flow, a module's inputs are timed from zero and fanout across a module boundary is free. So each wide counter and decision with a high-fanout enable became a child that takes the enable's raw terms (state bits, <code>rq_valid</code>, <code>rq_ready</code>) as ports. That covers the ring pointers, the burst's beat and slot counters, the read-issue decision, the 24-bit row pointers (added 4 bits a cycle) and the request's fields. In addition, the request's fields are loaded on every cycle with no request out, not under the request's condition, and the send queue's count is kept one-hot. The memory port went from 788 ps to 382 ps this way.</p>
+
+<p>Cycles: the scored job runs 4 chunks × 32 row blocks × 32 tiles. A tile pass is 1024 cycles, so passes are about 4.2 M of the 5.6 M cycles. The rest is mostly the activation burst at each chunk start, which nothing overlaps, and the result write after each row block. The cycle formula is exact: an event model of the sequencer, closed into the declaration's formula and checked against every small point under all four notional timings.</p>
+
+<h2>What did not work</h2>
+
+<ul>
+<li>A single SRAM module per buffer missed the period badly (823 ps for the activation buffer) because of its address and data fanout. Splitting it into lanes, with one module per bank, fixed it.</li>
+<li>Plain 32-bit row pointers and counters map to ripple chains under ABC (about 42 ps a bit). They became 24-bit pointers added 4 bits a cycle, and counters with precomputed or carry-select next values.</li>
+<li>The first official check failed on the gate netlist: <code>occ &amp; ~(RW+1)'(R - 1)</code> means the complement of a size cast, and Verilator reads it so. The pinned Yosys reads it as a cast of width <code>~(RW+1)</code>, which kept a partial row in the count of whole rows. The netlist then wrote a burst of zero rows. Shifts replaced it.</li>
+<li>Loading the next write's row addend early broke short back-to-back writes, which can start before the previous row add is done. A write request now waits for that add, which costs no cycles at any measured point.</li>
+<li>Not tried yet: overlapping the result writes with the gaps between weight-tile bursts (about 11% fewer cycles by the model), and double-buffering the activations, which would hide the chunk-start burst at about twice the buffer's area.</li>
+</ul>
+
+<p>Assistance: Claude Code (Claude Opus 5.5) wrote and checked the design, its declaration and this writeup with the player.</p>
