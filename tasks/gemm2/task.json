@@ -575,6 +575,12 @@
    "declare": "../../design/gemm2/granite-swift-6a7fc2a/design.json",
    "player": "granite-swift",
    "note": "Dedicated forward cells with explicit registered outputs and final-row specialization; rating-machine remake matches the declaration."
+  },
+  {
+   "sv": "../../design/gemm2/normal-jb-n3buf/solution.sv",
+   "declare": "../../design/gemm2/normal-jb-n3buf/design.json",
+   "player": "normal-jb",
+   "note": "n3's datapath with an on-chip activation buffer and result staging ring; official rating-flow remake matches the declaration."
   }
  ]
 }
